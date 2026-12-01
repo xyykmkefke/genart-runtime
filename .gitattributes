@@ -1,0 +1,3 @@
+# 二进制资产显式标注（仓库规范 LESSONS §4）
+*.png binary
+node_modules/ export-ignore

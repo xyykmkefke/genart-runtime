@@ -1,0 +1,1 @@
+{"algorithm":{"id":"radial-petals","version":"1.0.0"},"fingerprint":"sha256:04ef0de489602f95e399dbdc796387e68d24f17f8a3cf229e01cc1b013f6faea","format":"genart/1","id":"urn:art:radialpetals-42","params":{"layers":5,"palette":"dorian","symmetry":8},"render":{"height":800,"target":"svg","width":800},"seed":42}
