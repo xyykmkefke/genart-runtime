@@ -124,12 +124,21 @@ const WEBGL_BLUR_RADIUS = 4;
 let allPass = true;
 
 for (const spec of sampleSpecs()) {
-  const pack = buildPackage({
-    algorithm: spec.algorithm,
-    seed: spec.seed,
-    params: spec.params,
-    render: { target: "svg", width: 800, height: 800 },
-  });
+  // 构建期守卫：单个样例构建失败（如新校验拦截坏参数）不崩整个门禁——记录并继续，
+  // 最后在 report.gates 留痕、allPass 置 false
+  let pack;
+  try {
+    pack = buildPackage({
+      algorithm: spec.algorithm,
+      seed: spec.seed,
+      params: spec.params,
+      render: { target: "svg", width: 800, height: 800 },
+    });
+  } catch (e) {
+    report.gates.push({ algorithm: spec.algorithm, seed: spec.seed, error: `构建失败: ${e.message}` });
+    allPass = false;
+    continue;
+  }
   const entry = { gates: {} };
   const id = pack.id;
   const g2 = verifyPackage(pack);

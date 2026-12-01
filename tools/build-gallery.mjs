@@ -31,9 +31,9 @@ const bundle = await esbuild.build({
 });
 const js = bundle.outputFiles[0].text;
 
-// 2. 作品包内联
+// 2. 作品包内联（转义 "<" 防止 description/name 含 "</script>" 时截断内联脚本注入 HTML）
 const packages = curatedPackages();
-const packagesJSON = JSON.stringify(packages);
+const packagesJSON = JSON.stringify(packages).replace(/</g, "\\u003c");
 
 // 3. 组装单文件画廊（深色展示底是画廊的常规设计，与作品深色背景一致）
 const html = `<!DOCTYPE html>

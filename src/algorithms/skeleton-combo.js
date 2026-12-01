@@ -76,6 +76,13 @@ export function generate(spec, render) {
   // row: 沿 x 轴切子视口（全高）；column: 沿 y 轴切（全宽）。余结构与选色逻辑两向一致。
   const sliceSize = layout === "row" ? render.width : render.height;
   const cell = (sliceSize - gap * (n - 1)) / n;
+  // 守卫：画布太小或 gap 太大时 cell 为负/为零——负视口会让 skeletonViewportIR
+  // 产出错误几何而非报错，必须在入口拒绝（该参数组合本来画不下 n 个主体）。
+  if (!(cell > 0)) {
+    throw new Error(
+      `skeleton-combo: ${n} 个主体放不下——${layout} 向可用 ${sliceSize}px，gap ${gap}px 需要 n*(cell)+${n - 1}*gap，cell=${cell.toFixed(1)}≤0（建议减小 gap 或增大画布）`
+    );
+  }
   for (let i = 0; i < n; i++) {
     const rng = mulberry32((seed ^ Math.imul(0x9e3779b9, i + 1)) >>> 0);
     const colors = assignColors(rng, pal);
