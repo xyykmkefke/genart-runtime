@@ -69,9 +69,11 @@ function svgToPixels(svg, width, height) {
 /** M0/M1 验收样例：每个算法 2 个包，覆盖不同 seed / 参数 / 调色板。 */
 function sampleSpecs() {
   // S2 骨架：从 examples/skeletons/ 装载（单一事实来源，与测试共用）
+  // 画廊集成（S4 后）：text2skeleton 语义层产出的 7 个骨架入库，逐一过门禁
   const loadSkeleton = (name) => JSON.parse(readFileSync(join(ROOT, "examples/skeletons", name), "utf8"));
   const catSkeleton = loadSkeleton("cat.json");
   const botSkeleton = loadSkeleton("bot.json");
+  const gallerySkeletons = ["snowman", "rocket", "mushroom", "penguin", "rabbit", "christmas-tree", "tea"].map((n) => loadSkeleton(`${n}.json`));
   return [
     { algorithm: "radial-petals", seed: 42, params: { symmetry: 8, layers: 5, palette: "dorian" } },
     { algorithm: "radial-petals", seed: 2026, params: { symmetry: 12, layers: 3, palette: "nocturne" } },
@@ -96,6 +98,8 @@ function sampleSpecs() {
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: catSkeleton, palette: "aubade" } },
     { algorithm: "skeleton-flat", seed: 314, params: { skeleton: botSkeleton, palette: "dorian" } },
     { algorithm: "skeleton-flat", seed: 618, params: { skeleton: botSkeleton, palette: "rhapsody" } },
+    // 画廊集成骨架：每个新主体一个门禁样例（seed/palette 与 T1/T2 看图核验组合一致）
+    ...gallerySkeletons.map((skeleton) => ({ algorithm: "skeleton-flat", seed: 42, params: { skeleton, palette: "dorian" } })),
   ];
 }
 
