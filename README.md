@@ -1,6 +1,6 @@
 # genart-runtime · 生成艺术运行时内核
 
-> M1 进行中（2026-12-01）：M0 已验收，**三算法双渲染器门禁全绿**。
+> M1b 已完成（2026-12-01）：格式规范 v1.0.0 + JSON Schema + 外部校验工具发布。
 
 ## 这是什么
 
@@ -33,6 +33,9 @@ G4 门禁判据采用 AA 不敏感指标（比对前双方 blur 半径 2）：�
 ## 结构
 
 ```
+spec/
+  genart-format-spec.md   genart/1 格式规范 v1.0.0（对外可分享）
+  genart-1.schema.json    JSON Schema draft-07
 src/
   prng.js                mulberry32 确定性 PRNG（禁 Math.random/Date）
   ir.js                  IR 中间表示 + 校验（circle/polygon/path，fill/stroke 双模式）
@@ -52,7 +55,7 @@ tools/
   diagnose-flowfield.mjs / bisect-polyline.mjs / isolate-flowfield.mjs /
   ink-loss.mjs / zoom-diff.mjs / visual-diff.mjs / test-supersample.mjs
                          差异根因诊断链（fill=none 陷阱就是这条链挖出来的）
-test/                    node --test，30 项
+test/                    node --test，34 项
 examples/                hero-* 三件套 + m0-report.json
 ```
 
@@ -60,8 +63,11 @@ examples/                hero-* 三件套 + m0-report.json
 
 ```bash
 npm install
-npm test          # 30 项测试
+npm test          # 34 项测试
 npm run verify    # 三算法验收：输出 m0-report.json + hero-* 产物
+
+# 校验任意 .art.json（外部可用，JSON 报告 + 摘要）
+node tools/validate-package.mjs path/to/xxx.art.json
 ```
 
 ## 确定性契约（算法作者必读）
@@ -76,7 +82,7 @@ npm run verify    # 三算法验收：输出 m0-report.json + hero-* 产物
 
 - [x] M0 可行性验证（radial-petals 双渲染器，误差 0.042%–0.137% < 1%）
 - [x] M1a IR 表达力验证（三算法全绿 + fill=none 陷阱修复）
-- [ ] M1b 作品包 schema 正式 spec（JSON Schema 文件，对外可分享）
+- [x] M1b 格式正式化（spec v1.0.0 + JSON Schema + validate-package.mjs）
 - [ ] M2 WebGL 后端 + G5–G7 门禁 + 报告输出
 - [ ] M3 画廊 + PNG/SVG 导出
 - [ ] M4 算法扩展 + 公开文档

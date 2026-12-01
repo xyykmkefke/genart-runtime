@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/xyykmkefke/genart-runtime/spec/genart-1.schema.json",
+  "title": "genart/1 作品包",
+  "description": "genart/1 生成艺术作品包。指纹口径与确定性契约见 spec/genart-format-spec.md。",
+  "type": "object",
+  "required": ["format", "id", "seed", "algorithm", "params", "render", "fingerprint"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "genart/1",
+      "description": "格式版本，恒为 genart/1。运行时遇到未知 format 必须拒绝。"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "人类可读唯一名，建议 urn:art:<算法id>-<seed>，运行时不得依赖该约定。"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "非负 32 位整数，所有随机性的唯一来源。"
+    },
+    "algorithm": {
+      "type": "object",
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "算法注册名。"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "语义化版本。同 seed 不同版本可产出不同结果。"
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "算法自定义参数，结构由算法的 PARAMS_SCHEMA 定义。此处只约束顶层形态。"
+    },
+    "render": {
+      "type": "object",
+      "required": ["target", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "enum": ["svg", "canvas", "webgl"],
+          "description": "首选渲染后端。"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        }
+      }
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "对 {seed, algorithm, params, render} 规范化后取 SHA256（见 spec §3）。"
+    }
+  }
+}
