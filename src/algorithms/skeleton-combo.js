@@ -1,9 +1,9 @@
 /**
  * skeleton-combo —— 骨架多主体插画算法（「可验证文生图」P3b）。
  *
- * 分工契约：params.skeletons 接收骨架**数组**（2–4 个单主体骨架），左右并排
- * 等间距布局；每个主体在自己的子视口内走 skeleton-flat 的全部风格化规则
- * （对比度选色 / pupil-blush-line 相对约束 / whisker 抖动），复用其几何映射。
+ * 分工契约：params.skeletons 接收骨架**数组**（2–4 个单主体骨架），按 layout 排布
+ * （row=左右并排 / column=上下排列）；每个主体在自己的子视口内走 skeleton-flat 的
+ * 全部风格化规则（对比度选色 / pupil-blush-line 相对约束 / whisker 抖动），复用其几何映射。
  *
  * - 单主体契约不动：skeleton-flat 仍只收一个骨架，组合关系只存在于本算法；
  * - 旧包指纹零影响：本算法是新 id，不改变 skeleton-flat 的 params/输出；
@@ -26,14 +26,15 @@ export const ALGORITHM = {
 };
 
 export const PARAMS_SCHEMA = {
-  skeletons: { type: "array", description: "骨架数组（skeleton/1 × 2–4，左右并排）" },
+  skeletons: { type: "array", description: "骨架数组（skeleton/1 × 2–4，按 layout 排布）" },
   palette: { type: "enum", options: Object.keys(PALETTES), default: "dorian" },
+  layout: { type: "enum", options: ["row", "column"], default: "row", description: "row=左右并排，column=上下排列" },
   gap: { type: "number", min: 0, max: 200, default: 32, description: "主体间分隔宽度（渲染像素）" },
   jitter: { type: "number", min: 0, max: 8, default: 2, description: "whisker/line 细节线抖动幅度（骨架像素）" },
 };
 
 export function validateParams(params = {}) {
-  const unknown = Object.keys(params).filter((k) => !["skeletons", "palette", "gap", "jitter"].includes(k));
+  const unknown = Object.keys(params).filter((k) => !["skeletons", "palette", "layout", "gap", "jitter"].includes(k));
   if (unknown.length > 0) throw new Error(`skeleton-combo 存在未定义的参数: ${unknown.join(", ")}`);
   if (!Array.isArray(params.skeletons) || params.skeletons.length < 2 || params.skeletons.length > 4) {
     throw new Error("skeleton-combo 必须提供 2–4 个骨架（params.skeletons 数组）");
@@ -47,9 +48,13 @@ export function validateParams(params = {}) {
       }
     }),
     palette: params.palette ?? PARAMS_SCHEMA.palette.default,
+    layout: params.layout ?? PARAMS_SCHEMA.layout.default,
     gap: params.gap ?? PARAMS_SCHEMA.gap.default,
     jitter: params.jitter ?? PARAMS_SCHEMA.jitter.default,
   };
+  if (clean.layout !== "row" && clean.layout !== "column") {
+    throw new Error(`layout 只支持 row/column，收到 ${JSON.stringify(clean.layout)}`);
+  }
   if (typeof clean.palette !== "string" || !PALETTES[clean.palette]) {
     throw new Error(`未知调色板 ${JSON.stringify(clean.palette)}`);
   }
@@ -64,21 +69,28 @@ export function validateParams(params = {}) {
 
 export function generate(spec, render) {
   const { seed, params } = spec;
-  const { skeletons, palette: paletteName, gap, jitter } = params;
+  const { skeletons, palette: paletteName, layout, gap, jitter } = params;
   const pal = getPalette(paletteName);
   const ir = [backgroundRect(pal.background, render.width, render.height)];
   const n = skeletons.length;
-  const vw = (render.width - gap * (n - 1)) / n;
+  // row: 沿 x 轴切子视口（全高）；column: 沿 y 轴切（全宽）。余结构与选色逻辑两向一致。
+  const sliceSize = layout === "row" ? render.width : render.height;
+  const cell = (sliceSize - gap * (n - 1)) / n;
   for (let i = 0; i < n; i++) {
     const rng = mulberry32((seed ^ Math.imul(0x9e3779b9, i + 1)) >>> 0);
     const colors = assignColors(rng, pal);
+    const off = i * (cell + gap);
     ir.push(
-      ...skeletonViewportIR(skeletons[i], colors, rng, pal, jitter, {
-        x: i * (vw + gap),
-        y: 0,
-        width: vw,
-        height: render.height,
-      })
+      ...skeletonViewportIR(
+        skeletons[i],
+        colors,
+        rng,
+        pal,
+        jitter,
+        layout === "row"
+          ? { x: off, y: 0, width: cell, height: render.height }
+          : { x: 0, y: off, width: render.width, height: cell }
+      )
     );
   }
   return ir;

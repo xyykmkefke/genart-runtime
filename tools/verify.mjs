@@ -106,6 +106,7 @@ function sampleSpecs() {
   { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [catSkeleton, botSkeleton], palette: "dorian", gap: 40 } },
   { algorithm: "skeleton-combo", seed: 2026, params: { skeletons: [catSkeleton, botSkeleton], palette: "rhapsody", gap: 40 } },
   { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [loadSkeleton("penguin.json"), loadSkeleton("rabbit.json"), loadSkeleton("tea.json")], palette: "aubade", gap: 24 } },
+  { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [catSkeleton, botSkeleton], palette: "nocturne", layout: "column", gap: 40 } },
 ];
 }
 

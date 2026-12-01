@@ -61,6 +61,7 @@ export function curatedPackages() {
     { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [skeleton("cat"), skeleton("bot")], palette: "dorian", gap: 40 } },
     { algorithm: "skeleton-combo", seed: 2026, params: { skeletons: [skeleton("penguin"), skeleton("rabbit")], palette: "aubade", gap: 32 } },
     { algorithm: "skeleton-combo", seed: 7, params: { skeletons: [skeleton("snowman"), skeleton("rocket"), skeleton("tea")], palette: "rhapsody", gap: 24 } },
+    { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [skeleton("cat"), skeleton("bot")], palette: "nocturne", layout: "column", gap: 40 } },
   ];
   return specs.map((spec) => {
     const { animation, ...rest } = spec;
