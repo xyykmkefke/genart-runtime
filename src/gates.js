@@ -100,3 +100,133 @@ export function sampleCompare(a, b, { width, height, stride = 4, maxDelta = 24 }
   }
   return { samples, mismatched, rate: mismatched / samples, maxSeen };
 }
+
+/* ============================================================
+ * G5 配色对比度 / G6 不越界 / G7 版本兼容（M2 新增）
+ * ============================================================ */
+
+/** WCAG 相对亮度（sRGB 线性化）。 */
+export function relativeLuminance(hex) {
+  const c = [0, 1, 2].map((i) => {
+    const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** WCAG 对比度（1.0 = 无差别，21.0 = 黑白最大）。 */
+export function contrastRatio(hexA, hexB) {
+  const la = relativeLuminance(hexA);
+  const lb = relativeLuminance(hexB);
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function hexToRgbBytes(hex) {
+  return [0, 1, 2].map((i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16));
+}
+function rgbBytesToHex([r, g, b]) {
+  const h = (v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0");
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+/**
+ * G5 配色对比度（双层门禁，阈值有实测背书）：
+ * - 地板：每个前景色（按 opacity 与背景混合后的"有效色"）对背景的 WCAG
+ *   对比度 ≥ floor（默认 1.2）——抓"隐身画"（前景=背景，比例 1.0）。
+ * - 结构：≥ strongRatio（默认 3.0，WCAG 1.4.11 非文本 AA）的元素占比 ≥
+ *   coverageThreshold（默认 60%）——保证画面整体可读。
+ * 依据（2026-12-01 实测）：三个算法的好作品对比度分布 min 1.50–3.06、
+ * ≥3 占比 80.1%–100%，即低对比"轻语"笔触是合法美学，绝对 3.0 阈值会错杀；
+ * 而故意构造的坏作品（前景=背景）两项全挂。
+ */
+export function checkContrast(ir, { floor = 1.2, coverageThreshold = 0.6, strongRatio = 3.0 } = {}) {
+  if (ir.length === 0 || ir[0].fill === undefined) {
+    return { ok: false, floor, strongRatio, coverageThreshold, minRatio: 0, strongShare: 0, worstColor: null, reason: "缺少背景指令（首指令必须铺背景）" };
+  }
+  const bg = ir[0].fill;
+  let minRatio = Infinity;
+  let worstColor = null;
+  let strongCount = 0;
+  let total = 0;
+  for (let i = 1; i < ir.length; i++) {
+    const inst = ir[i];
+    const fg = inst.fill ?? inst.stroke;
+    if (fg === undefined) continue;
+    const a = inst.opacity === undefined ? 1 : inst.opacity;
+    const fb = hexToRgbBytes(fg);
+    const bb = hexToRgbBytes(bg);
+    const effective = rgbBytesToHex(fb.map((v, j) => v * a + bb[j] * (1 - a)));
+    const ratio = contrastRatio(effective, bg);
+    total++;
+    if (ratio >= strongRatio) strongCount++;
+    if (ratio < minRatio) {
+      minRatio = ratio;
+      worstColor = fg;
+    }
+  }
+  const strongShare = total === 0 ? 0 : strongCount / total;
+  const floorOk = minRatio >= floor;
+  const coverageOk = strongShare >= coverageThreshold;
+  return {
+    ok: floorOk && coverageOk,
+    floor,
+    strongRatio,
+    coverageThreshold,
+    minRatio: Number(minRatio.toFixed(3)),
+    worstColor,
+    strongShare: Number(strongShare.toFixed(3)),
+    total,
+    background: bg,
+    floorOk,
+    coverageOk,
+  };
+}
+
+/**
+ * G6 不越界：所有几何元素（含描边半宽与圆帽外延）不得超出画布。
+ * 容差 aaTolerance 吸收抗锯齿采样边缘（0.5px）。
+ */
+export function checkBounds(ir, { width, height, aaTolerance = 0.5 } = {}) {
+  const violations = [];
+  // 墨迹从顶点向外延伸 margin（描边半宽），所以顶点允许区间要按 margin 收缩：
+  // x ∈ [margin - aaTol, width - margin + aaTol]
+  const checkPoint = (x, y, margin, where) => {
+    if (x < margin - aaTolerance || x > width - margin + aaTolerance || y < margin - aaTolerance || y > height - margin + aaTolerance) {
+      if (violations.length < 5) violations.push({ where, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), margin: Number(margin.toFixed(2)) });
+    }
+  };
+  ir.forEach((inst, i) => {
+    const margin = (inst.stroke_width ?? 0) / 2;
+    if (inst.op === "circle") {
+      const outer = inst.r + margin;
+      checkPoint(inst.cx - outer, inst.cy, 0, `#${i} circle 左界`);
+      checkPoint(inst.cx + outer, inst.cy, 0, `#${i} circle 右界`);
+      checkPoint(inst.cx, inst.cy - outer, 0, `#${i} circle 上界`);
+      checkPoint(inst.cx, inst.cy + outer, 0, `#${i} circle 下界`);
+    } else if (inst.op === "polygon") {
+      for (const p of inst.points) checkPoint(p.x, p.y, margin, `#${i} polygon 顶点`);
+    } else if (inst.op === "path") {
+      for (const s of inst.segments) checkPoint(s.x, s.y, margin, `#${i} path 顶点`);
+    }
+  });
+  return { ok: violations.length === 0, checked: ir.length, violations, tolerance: aaTolerance };
+}
+
+/**
+ * G7 版本兼容：作品包声明的算法版本与运行时注册表版本主版本号一致即兼容
+ * （genart/1 兼容承诺：同主版本内字段只增不改）。
+ */
+export function checkVersionCompat(pack, runtimeVersion) {
+  const pv = pack.algorithm?.version;
+  if (typeof pv !== "string" || !/^\d+\.\d+\.\d+$/.test(pv)) {
+    return { ok: false, packVersion: pv, runtimeVersion, reason: "包内 algorithm.version 缺失或非 semver" };
+  }
+  if (typeof runtimeVersion !== "string" || !/^\d+\.\d+\.\d+$/.test(runtimeVersion)) {
+    return { ok: false, packVersion: pv, runtimeVersion, reason: "运行时版本声明非法" };
+  }
+  const pMajor = Number(pv.split(".")[0]);
+  const rMajor = Number(runtimeVersion.split(".")[0]);
+  const ok = pMajor === rMajor;
+  return { ok, packVersion: pv, runtimeVersion, reason: ok ? null : `主版本不兼容: 包 ${pMajor}.x vs 运行时 ${rMajor}.x` };
+}

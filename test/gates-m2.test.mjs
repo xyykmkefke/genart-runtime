@@ -1,0 +1,96 @@
+/**
+ * M2 门禁测试：G5 配色对比度 / G6 不越界 / G7 版本兼容。
+ * 每个门禁都带负例——故意构造的坏作品必须被筛掉（M2 验收标准）。
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkContrast, checkBounds, checkVersionCompat, contrastRatio, relativeLuminance } from "../src/gates.js";
+import { buildPackage, fingerprintOf } from "../src/package.js";
+import { getAlgorithm } from "../src/algorithms/index.js";
+
+const BG = { op: "polygon", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }], fill: "#101418" };
+
+test("WCAG 对比度基准值", () => {
+  assert.equal(contrastRatio("#000000", "#ffffff").toFixed(2), "21.00");
+  assert.ok(Math.abs(contrastRatio("#101418", "#101418") - 1) < 1e-9);
+  // 黑比白亮值换算 sanity
+  assert.ok(relativeLuminance("#ffffff") > relativeLuminance("#000000"));
+});
+
+test("G5 正例：三算法好作品的 IR 必须全过", () => {
+  for (const [algo, params] of [
+    ["radial-petals", {}],
+    ["flow-field", { curves: 300 }],
+    ["packed-circles", { attempts: 800 }],
+  ]) {
+    const pack = buildPackage({ algorithm: algo, seed: 42, params, render: { target: "svg", width: 400, height: 400 } });
+    const ir = getAlgorithm(algo).generate(pack, pack.render);
+    const g5 = checkContrast(ir);
+    assert.ok(g5.ok, `${algo} 好作品不应被 G5 拒绝: ${JSON.stringify({ minRatio: g5.minRatio, strongShare: g5.strongShare })}`);
+  }
+});
+
+test("G5 负例：隐身画（前景=背景）必须被筛掉", () => {
+  const g5 = checkContrast([BG, { op: "circle", cx: 50, cy: 50, r: 20, fill: "#101418" }]);
+  assert.equal(g5.ok, false);
+  assert.equal(g5.floorOk, false, "对比度 1.0 必须低于地板 1.2");
+});
+
+test("G5 负例：整体低对比（全部元素 1.5 左右）覆盖率不足被筛掉", () => {
+  const g5 = checkContrast([
+    BG,
+    ...Array.from({ length: 20 }, (_, i) => ({ op: "circle", cx: 10 + i * 4, cy: 50, r: 2, fill: "#2a3038" })),
+  ]);
+  assert.equal(g5.ok, false);
+  assert.equal(g5.coverageOk, false);
+});
+
+test("G5 混合语义：低 opacity 的前景按与背景混合后的有效色计算", () => {
+  // 白色 10% opacity 叠深背景 ≈ 背景色 → 地板应抓住
+  const g5 = checkContrast([BG, { op: "circle", cx: 50, cy: 50, r: 20, fill: "#ffffff", opacity: 0.05 }]);
+  assert.equal(g5.ok, false);
+});
+
+test("G6 正例：三算法好作品的 IR 必须全过", () => {
+  for (const [algo, params] of [
+    ["radial-petals", { symmetry: 16, layers: 2 }],
+    ["flow-field", { curves: 400 }],
+    ["packed-circles", { attempts: 800 }],
+  ]) {
+    const pack = buildPackage({ algorithm: algo, seed: 9999, params, render: { target: "svg", width: 400, height: 400 } });
+    const ir = getAlgorithm(algo).generate(pack, pack.render);
+    const g6 = checkBounds(ir, { width: 400, height: 400 });
+    assert.ok(g6.ok, `${algo} 好作品不应越界: ${JSON.stringify(g6.violations)}`);
+  }
+});
+
+test("G6 负例：出界圆与出界路径必须被筛掉", () => {
+  const g6a = checkBounds([BG, { op: "circle", cx: 95, cy: 50, r: 20, fill: "#5aa9e6" }], { width: 100, height: 100 });
+  assert.equal(g6a.ok, false);
+  const g6b = checkBounds([BG, { op: "path", segments: [{ c: "M", x: -10, y: 50 }, { c: "L", x: 50, y: 50 }], stroke: "#5aa9e6", stroke_width: 2 }], { width: 100, height: 100 });
+  assert.equal(g6b.ok, false);
+});
+
+test("G6 描边半宽计入：贴边细线不误报、粗线出界被抓", () => {
+  // 1px 线在 x=99.5 处：半宽 0.5 + AA 容差 0.5 = 100.0 恰好不报
+  const g6ok = checkBounds([BG, { op: "path", segments: [{ c: "M", x: 0, y: 50 }, { c: "L", x: 99.5, y: 50 }], stroke: "#5aa9e6", stroke_width: 1 }], { width: 100, height: 100 });
+  assert.equal(g6ok.ok, true);
+  // 6px 线在同位置：半宽 3 → 103 超界必报
+  const g6bad = checkBounds([BG, { op: "path", segments: [{ c: "M", x: 0, y: 50 }, { c: "L", x: 99.5, y: 50 }], stroke: "#5aa9e6", stroke_width: 6 }], { width: 100, height: 100 });
+  assert.equal(g6bad.ok, false);
+});
+
+test("G7 正例：运行时同版本包兼容", () => {
+  const pack = buildPackage({ algorithm: "flow-field", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 } });
+  const runtimeVersion = getAlgorithm("flow-field").ALGORITHM.version;
+  assert.equal(checkVersionCompat(pack, runtimeVersion).ok, true);
+});
+
+test("G7 负例：超前主版本 / 坏版本号必须被筛掉", () => {
+  const pack = buildPackage({ algorithm: "radial-petals", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 } });
+  const future = { ...pack, algorithm: { ...pack.algorithm, version: "2.0.0" } };
+  future.fingerprint = fingerprintOf(future); // G2 合法，专测 G7 语义
+  assert.equal(checkVersionCompat(future, "1.0.0").ok, false);
+  const junk = { ...pack, algorithm: { ...pack.algorithm, version: "not-semver" } };
+  assert.equal(checkVersionCompat(junk, "1.0.0").ok, false);
+});

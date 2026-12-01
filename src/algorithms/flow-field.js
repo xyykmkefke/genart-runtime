@@ -92,8 +92,10 @@ export function generate(spec, render) {
       const a = angleAt(x, y);
       x += stepLen * Math.cos(a);
       y += stepLen * Math.sin(a);
-      // 出画布即止（不越界，越界留给未来 G6 门禁抓）
-      if (x < 0 || x > width || y < 0 || y > height) break;
+      // 出画布即止。边距 = 描边半宽上限（stroke_width ∈ [1.0, 2.2] → 1.1），
+      // 保证墨迹不越界（G6 口径：顶点允许区间按半宽收缩）。
+      const EDGE = 1.1;
+      if (x < EDGE || x > width - EDGE || y < EDGE || y > height - EDGE) break;
       segments.push({ c: "L", x: round4(x), y: round4(y) });
     }
     if (segments.length < 2) continue; // 起步即出界，跳过（不输出残线）
