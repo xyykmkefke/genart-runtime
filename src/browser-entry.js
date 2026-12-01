@@ -5,13 +5,14 @@
  * 不触碰 DOM，Node 测试可直接 import 调用；DOM 装配集中在 initGallery()。
  */
 import { buildPackage, canonicalJSON, verifyPackage } from "./package.js";
+import { renderFrame } from "./animation.js";
 import { getAlgorithm } from "./algorithms/index.js";
 import { validateIR } from "./ir.js";
 import { renderSVG } from "./renderers/svg.js";
 import { renderCanvas } from "./renderers/canvas.js";
 
 /**
- * 重摇种子：保持算法与参数，换一个 seed 并重签指纹。
+ * 重摇种子：保持算法/参数/动画声明，换一个 seed 并重签指纹。
  * @param {object} pack 原作品包
  * @param {number} seed 新种子（非负整数）
  * @returns {object} 新作品包（指纹重算）
@@ -22,14 +23,14 @@ export function rerollPack(pack, seed) {
     seed,
     params: pack.params,
     render: { target: "svg", width: pack.render.width, height: pack.render.height },
+    animation: pack.animation,
   });
   return fresh;
 }
 
-/** 由作品包生成 IR（校验通过后才进渲染器）。 */
-export function packToIR(pack) {
-  const ir = getAlgorithm(pack.algorithm.id).generate(pack, pack.render);
-  validateIR(ir, pack.render);
+/** 由作品包生成 IR（校验通过后才进渲染器）。动画包按相位 t 采样，静态包忽略 t。 */
+export function packToIR(pack, t = 0) {
+  const ir = renderFrame(pack, t);
   return ir;
 }
 
@@ -37,9 +38,10 @@ export function packToIR(pack) {
  * 渲染到指定 canvas 2D 上下文（按目标尺寸等比缩放 IR 坐标系）。
  * @param {HTMLCanvasElement} canvas
  * @param {object} pack
+ * @param {number} [t=0] 循环相位（仅动画包生效）
  */
-export function renderToCanvas(canvas, pack) {
-  const ir = packToIR(pack);
+export function renderToCanvas(canvas, pack, t = 0) {
+  const ir = packToIR(pack, t);
   const ctx = canvas.getContext("2d");
   const scale = canvas.width / pack.render.width;
   ctx.save();
@@ -133,8 +135,18 @@ export function initGallery(rootEl, packages) {
   cards.forEach(drawCard);
 
   function labelOf(pack) {
-    const names = { "radial-petals": "放射花瓣", "flow-field": "流场", "packed-circles": "圆填充" };
-    return `${names[pack.algorithm.id] ?? pack.algorithm.id} · seed ${pack.seed} · ${pack.params.palette}`;
+    const names = {
+      "radial-petals": "放射花瓣",
+      "flow-field": "流场",
+      "packed-circles": "圆填充",
+      "mosaic-tiles": "马赛克拼贴",
+      "wave-lines": "波纹线",
+      "voronoi-shards": "泰森碎片",
+      "bezier-ribbons": "月牙彩带",
+      "orbit-petals": "轨道花瓣",
+    };
+    const anim = pack.animation ? ` · ${pack.animation.frames}帧@${pack.animation.fps}fps` : "";
+    return `${names[pack.algorithm.id] ?? pack.algorithm.id} · seed ${pack.seed} · ${pack.params.palette}${anim}`;
   }
 
   function openDetail(item) {
@@ -153,12 +165,43 @@ export function initGallery(rootEl, packages) {
     btnRow.className = "detail-actions";
     panel.appendChild(btnRow);
 
-    const draw = () => {
-      renderToCanvas(canvas, item.pack);
+    const draw = (t = 0) => {
+      renderToCanvas(canvas, item.pack, t);
       const shortFp = item.pack.fingerprint.slice(7, 19);
       meta.innerHTML = `<b>${labelOf(item.pack)}</b><br>指纹 <code>${shortFp}…</code> · ${item.pack.render.width}×${item.pack.render.height} · genart/1`;
     };
-    draw();
+
+    // 动画包：播放循环（requestAnimationFrame 按 fps 步进帧索引）
+    let rafId = null;
+    let playing = false;
+    let frameIdx = 0;
+    let lastTs = null;
+    let accMs = 0;
+    const FRAME_MS = item.pack.animation ? 1000 / item.pack.animation.fps : 0;
+    const tick = (ts) => {
+      if (lastTs !== null) accMs += ts - lastTs;
+      lastTs = ts;
+      if (accMs >= FRAME_MS) {
+        accMs %= FRAME_MS;
+        frameIdx = (frameIdx + 1) % item.pack.animation.frames;
+        draw(frameIdx / item.pack.animation.frames);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    const startPlay = () => {
+      if (playing || !item.pack.animation) return;
+      playing = true;
+      lastTs = null;
+      rafId = requestAnimationFrame(tick);
+      playBtn.textContent = "⏸ 暂停";
+    };
+    const stopPlay = () => {
+      playing = false;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (playBtn) playBtn.textContent = "▶ 播放";
+    };
+    draw(0);
 
     const mkBtn = (text, fn) => {
       const b = document.createElement("button");
@@ -167,19 +210,34 @@ export function initGallery(rootEl, packages) {
       btnRow.appendChild(b);
       return b;
     };
+    let playBtn = null;
+    if (item.pack.animation) {
+      playBtn = mkBtn("⏸ 暂停", () => (playing ? stopPlay() : startPlay()));
+      startPlay();
+    }
     mkBtn("🎲 重摇种子", () => {
+      const wasPlaying = playing;
+      stopPlay();
       item.pack = rerollPack(item.pack, Math.floor(Math.random() * 100000));
+      frameIdx = 0;
       drawCard(cards.find((c) => c.item === item));
-      draw();
+      draw(0);
+      if (wasPlaying) startPlay();
     });
     mkBtn("导出 SVG", () => exportSVG(item.pack));
     mkBtn("导出 PNG", () => exportPNG(canvas, item.pack));
     mkBtn("下载 .art.json", () => exportArtJSON(item.pack));
-    mkBtn("关闭", () => overlay.remove());
+    mkBtn("关闭", () => {
+      stopPlay();
+      overlay.remove();
+    });
 
     overlay.appendChild(panel);
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) overlay.remove();
+      if (e.target === overlay) {
+        stopPlay();
+        overlay.remove();
+      }
     });
     rootEl.appendChild(overlay);
   }

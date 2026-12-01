@@ -64,10 +64,30 @@
         }
       }
     },
+    "animation": {
+      "type": "object",
+      "required": ["fps", "frames"],
+      "additionalProperties": false,
+      "properties": {
+        "fps": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 60,
+          "description": "每秒帧数。播放时长 = frames / fps 秒。"
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 3600,
+          "description": "总帧数。t = frameIndex / frames，循环播放，f(0) ≡ f(1)。"
+        }
+      },
+      "description": "可选动画声明（时序扩展）。声明后运行时按算法 generateFrame(spec, t, render) 逐帧采样；算法必须实现 generateFrame，否则校验失败。纳入指纹。"
+    },
     "fingerprint": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$",
-      "description": "对 {seed, algorithm, params, render} 规范化后取 SHA256（见 spec §3）。"
+      "description": "对 {seed, algorithm, params, render, animation?} 规范化后取 SHA256（animation 缺省时不参与，与旧包指纹兼容）。"
     }
   }
 }

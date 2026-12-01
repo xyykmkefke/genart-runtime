@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildPackage, verifyPackage, fingerprintOf } from "../src/package.js";
+import { renderFrame } from "../src/animation.js";
+import { generateFrame, generate, validateParams } from "../src/algorithms/orbit-petals.js";
+
+const RENDER = { width: 400, height: 400 };
+const mkPack = () =>
+  buildPackage({
+    algorithm: "orbit-petals",
+    seed: 42,
+    params: {},
+    render: { target: "svg", width: 400, height: 400 },
+    animation: { fps: 30, frames: 120 },
+  });
+
+test("orbit-petals 确定性：同 t 两次生成 IR 逐字节一致", () => {
+  const pack = mkPack();
+  const a = generateFrame(pack, 0.4, RENDER);
+  const b = generateFrame(pack, 0.4, RENDER);
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+});
+
+test("orbit-petals RNG 与 t 无关：任意相位元素数一致且顶点界内", () => {
+  const pack = mkPack();
+  const count0 = generateFrame(pack, 0, RENDER).length;
+  for (const t of [0.25, 0.5, 0.75, 0.999]) {
+    const ir = generateFrame(pack, t, RENDER);
+    assert.equal(ir.length, count0, `t=${t} 元素数应与 t=0 一致（RNG 与 t 无关）`);
+    for (const inst of ir) {
+      if (inst.op === "polygon") {
+        for (const p of inst.points) {
+          assert.ok(p.x >= 0 && p.x <= 400 && p.y >= 0 && p.y <= 400, `t=${t} 顶点出界: ${JSON.stringify(p)}`);
+        }
+      }
+      if (inst.op === "circle") {
+        const outer = inst.r;
+        assert.ok(inst.cx - outer >= -0.5 && inst.cx + outer <= 400.5, `t=${t} 圆越界`);
+        assert.ok(inst.cy - outer >= -0.5 && inst.cy + outer <= 400.5, `t=${t} 圆越界`);
+      }
+    }
+  }
+});
+
+test("orbit-petals generate ≡ generateFrame(t=0)", () => {
+  const pack = mkPack();
+  assert.equal(
+    JSON.stringify(generate(pack, RENDER)),
+    JSON.stringify(generateFrame(pack, 0, RENDER))
+  );
+});
+
+test("orbit-petals 参数校验：swirl 整数圈数保证循环", () => {
+  assert.throws(() => validateParams({ swirl: 1.5 }));
+  assert.doesNotThrow(() => validateParams({}));
+});
+
+test("renderFrame 组合矩阵：动画包走 generateFrame、静态包走 generate、负 t 归一", () => {
+  const animPack = mkPack();
+  const staticPack = buildPackage({ algorithm: "packed-circles", seed: 1, params: {}, render: { target: "svg", width: 400, height: 400 } });
+  // 动画包：负 t 归一后与正 t 等价
+  assert.equal(
+    JSON.stringify(renderFrame(animPack, -0.6)),
+    JSON.stringify(renderFrame(animPack, 0.4))
+  );
+  // 静态包：t 被忽略
+  assert.equal(JSON.stringify(renderFrame(staticPack, 0.7)), JSON.stringify(renderFrame(staticPack, 0.1)));
+  // 声明 animation 但算法无 generateFrame → renderFrame 抛错（防手改包绕过构建期）
+  const tampered = { ...staticPack, animation: { fps: 30, frames: 60 } };
+  tampered.fingerprint = fingerprintOf(tampered);
+  assert.throws(() => renderFrame(tampered, 0.2));
+  // verifyPackage 拒绝非法 animation 字段
+  const bad = { ...staticPack, animation: { fps: 99 } };
+  bad.fingerprint = fingerprintOf(bad);
+  assert.equal(verifyPackage(bad).ok, false);
+});
+
+test("animation 纳入指纹：fps 变化改指纹；静态包指纹向后兼容", () => {
+  const base = {
+    seed: 42,
+    algorithm: { id: "orbit-petals", version: "1.0.0" },
+    params: { petals: 10, layers: 3, swirl: 1, breatheAmp: 0.06, palette: "dorian" },
+    render: { target: "svg", width: 400, height: 400 },
+  };
+  const fpNoAnim = fingerprintOf(base);
+  const fp30 = fingerprintOf({ ...base, animation: { fps: 30, frames: 120 } });
+  const fp60 = fingerprintOf({ ...base, animation: { fps: 60, frames: 120 } });
+  assert.notEqual(fp30, fp60, "fps 不同指纹必须不同");
+  assert.notEqual(fp30, fpNoAnim, "声明 animation 指纹必须变化");
+  // 构建产物指纹 = 手算指纹
+  const pack = mkPack();
+  assert.equal(pack.fingerprint, fp30);
+});
+
+test("buildPackage animation 校验：越界 fps/frames 报错", () => {
+  assert.throws(() =>
+    buildPackage({ algorithm: "orbit-petals", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 }, animation: { fps: 1, frames: 60 } })
+  );
+  assert.throws(() =>
+    buildPackage({ algorithm: "orbit-petals", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 }, animation: { fps: 30, frames: 1 } })
+  );
+  assert.throws(() =>
+    buildPackage({ algorithm: "orbit-petals", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 }, animation: { fps: 30, frames: 60, extra: 1 } })
+  );
+});

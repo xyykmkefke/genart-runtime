@@ -28,16 +28,37 @@ function sortKeys(v) {
   return v;
 }
 
-/** 计算指纹。 */
-export function fingerprintOf({ seed, algorithm, params, render }) {
-  return `sha256:${sha256Hex(canonicalJSON({ seed, algorithm, params, render }))}`;
+/** 计算指纹。animation 缺省时不参与（与旧包指纹兼容），存在时纳入。 */
+export function fingerprintOf({ seed, algorithm, params, render, animation }) {
+  const core = { seed, algorithm, params, render };
+  if (animation !== undefined) core.animation = animation;
+  return `sha256:${sha256Hex(canonicalJSON(core))}`;
+}
+
+/** animation 声明校验（时序扩展，见 spec/genart-animation-spec.md）。 */
+export function validateAnimation(animation) {
+  if (animation === undefined) return { ok: true, errors: [] };
+  const errors = [];
+  if (typeof animation !== "object" || animation === null) {
+    return { ok: false, errors: ["animation 必须是对象"] };
+  }
+  const { fps, frames } = animation;
+  if (!Number.isInteger(fps) || fps < 2 || fps > 60) {
+    errors.push(`animation.fps 必须是 [2, 60] 内的整数，收到 ${JSON.stringify(fps)}`);
+  }
+  if (!Number.isInteger(frames) || frames < 2 || frames > 3600) {
+    errors.push(`animation.frames 必须是 [2, 3600] 内的整数，收到 ${JSON.stringify(frames)}`);
+  }
+  const unknown = Object.keys(animation).filter((k) => k !== "fps" && k !== "frames");
+  if (unknown.length > 0) errors.push(`animation 存在未定义的字段: ${unknown.join(", ")}`);
+  return { ok: errors.length === 0, errors };
 }
 
 /**
  * 从原始字段构建完整作品包。
- * @param {object} opts { seed, algorithm? (id，默认 radial-petals), params, render: {target,width,height} }
+ * @param {object} opts { seed, algorithm? (id，默认 radial-petals), params, render: {target,width,height}, animation? {fps,frames} }
  */
-export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", params, render }) {
+export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", params, render, animation }) {
   if (!Number.isInteger(seed) || seed < 0) {
     throw new Error(`seed 必须是非负整数，收到 ${JSON.stringify(seed)}`);
   }
@@ -47,7 +68,14 @@ export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", p
   if (!Number.isInteger(render.width) || !Number.isInteger(render.height) || render.width <= 0 || render.height <= 0) {
     throw new Error(`render 尺寸必须是正整数`);
   }
+  const animCheck = validateAnimation(animation);
+  if (!animCheck.ok) {
+    throw new Error(`animation 声明非法: ${animCheck.errors.join("; ")}`);
+  }
   const algo = getAlgorithm(algorithmId);
+  if (animation !== undefined && typeof algo.generateFrame !== "function") {
+    throw new Error(`算法 "${algorithmId}" 未实现 generateFrame，不能声明 animation`);
+  }
   const cleanParams = algo.validateParams(params ?? {});
   const pack = {
     format: FORMAT,
@@ -57,6 +85,7 @@ export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", p
     params: cleanParams,
     render: { target: render.target, width: render.width, height: render.height },
   };
+  if (animation !== undefined) pack.animation = { fps: animation.fps, frames: animation.frames };
   pack.fingerprint = fingerprintOf(pack);
   return pack;
 }
@@ -69,6 +98,9 @@ export function verifyPackage(pack) {
     if (pack[key] === undefined) errors.push(`缺少必需字段 ${key}`);
   }
   if (errors.length > 0) return { ok: false, errors };
+
+  const animCheck = validateAnimation(pack.animation);
+  if (!animCheck.ok) return { ok: false, errors: animCheck.errors };
 
   let fp;
   try {

@@ -1,0 +1,1 @@
+{"algorithm":{"id":"orbit-petals","version":"1.0.0"},"animation":{"fps":30,"frames":120},"fingerprint":"sha256:1396fd3e8422e12eb4439d6de419d7c5b4da0689960595e1c3d46e1874d32ff2","format":"genart/1","id":"urn:art:orbitpetals-42","params":{"breatheAmp":0.06,"layers":3,"palette":"dorian","petals":10,"swirl":1},"render":{"height":800,"target":"svg","width":800},"seed":42}

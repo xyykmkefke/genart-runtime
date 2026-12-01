@@ -22,11 +22,12 @@ import {
   validateParams as brValidate,
 } from "../src/algorithms/bezier-ribbons.js";
 
-test("注册表：七算法可取、未知 id 报错", () => {
+test("注册表：八算法可取、未知 id 报错", () => {
   assert.deepEqual(ALGORITHM_IDS.sort(), [
     "bezier-ribbons",
     "flow-field",
     "mosaic-tiles",
+    "orbit-petals",
     "packed-circles",
     "radial-petals",
     "voronoi-shards",
