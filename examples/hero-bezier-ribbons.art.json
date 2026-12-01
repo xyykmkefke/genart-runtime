@@ -1,0 +1,1 @@
+{"algorithm":{"id":"bezier-ribbons","version":"1.0.0"},"fingerprint":"sha256:48377b35ca5c762a5d7606c2b37711ff3d349719b29c0e1e75cc99ce4e4299c6","format":"genart/1","id":"urn:art:bezierribbons-42","params":{"accentRate":0.1,"curveRate":0.55,"palette":"dorian","ribbons":28},"render":{"height":800,"target":"svg","width":800},"seed":42}

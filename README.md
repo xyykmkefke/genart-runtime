@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 全部完成**。五个算法、三渲染器、七道门禁、单文件画廊，测试 59 项全绿。
+当前状态：**M0–M4 + A1/A2/A3 全部完成**。七个算法、五调色板、三渲染器、七道门禁、单文件画廊，测试 66 项全绿。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -12,7 +12,7 @@
 
 ```bash
 npm install
-npm test               # 59 项测试
+npm test               # 66 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
 npm run preview:gallery  # 核验画廊交付物：抽包验指纹 + 渲染缩略拼图
@@ -23,11 +23,11 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 ## 画廊
 
-双击打开 `dist/gallery.html` 即用：**20 幅内嵌作品包**（五算法 × 4）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
+双击打开 `dist/gallery.html` 即用：**28 幅内嵌作品包**（七算法 × 4）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
 
 单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
 
-## 五个算法
+## 七个算法
 
 | 算法 | 画风 | 对 IR 的压力测试点 |
 |---|---|---|
@@ -36,6 +36,8 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | `packed-circles` | 贪心圆填充 | circle 规模化、循环确定性（每步依赖全部历史） |
 | `mosaic-tiles` | 抖动网格拼贴 | polygon 大批量（~350 片）、跳格分支的 RNG 消耗纪律 |
 | `wave-lines` | 正弦波纹线族 | path 的 Q 二次曲线密度、linecap 三枚举混用、行间 opacity 渐变 |
+| `voronoi-shards` | 泰森多边形碎片 | 半平面裁剪纯算术确定性、耳切对任意凸多边形的适应性 |
+| `bezier-ribbons` | 闭合月牙彩带 | **path fill 模式首个真实覆盖**、凹多边形耳切、贝塞尔凸包性质 |
 
 每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
@@ -49,15 +51,15 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 ## 七道门禁（G1-G7）
 
-| 门禁 | 口径 | 12 包实测 |
+| 门禁 | 口径 | 16 包实测 |
 |---|---|---|
-| G1/G2 格式+指纹 | canonical JSON（键字典序）+ SHA256 重算一致 | 12/12 过 |
-| G3 复现 | 同渲染器双次渲染逐字节相同 | 12/12 全等 |
-| G4 跨渲染 | SVG vs Canvas，blur=2 采样，阈值 1% | 12/12 = **0.000%** |
-| G4-WebGL | ±WebGL，blur=4 + 2× 超采样，阈值 2%（近似渲染） | 12/12 = **0.000%** |
-| G5 对比度 | 双层：地板 1.2 抓隐身画 + ≥60% 元素达 WCAG 3.0 | 12/12 过（地板 1.50–4.24，覆盖 80%–100%） |
-| G6 不越界 | 顶点区间按描边半宽收缩 + AA 容差 0.5 | 12/12 过 |
-| G7 版本兼容 | 包 vs 运行时算法主版本一致 | 12/12 过 |
+| G1/G2 格式+指纹 | canonical JSON（键字典序）+ SHA256 重算一致 | 16/16 过 |
+| G3 复现 | 同渲染器双次渲染逐字节相同 | 16/16 全等 |
+| G4 跨渲染 | SVG vs Canvas，blur=2 采样，阈值 1% | 16/16 = **0.000%** |
+| G4-WebGL | ±WebGL，blur=4 + 2× 超采样，阈值 2%（近似渲染） | 16/16 过（13 包 0.000%，最大 1.62%——凹月牙耳切，容差内） |
+| G5 对比度 | 双层：地板 1.2 抓隐身画 + ≥60% 元素达 WCAG 3.0 | 16/16 过（含浅背景调色板 aubade，地板 1.26–4.98） |
+| G6 不越界 | 顶点区间按描边半宽收缩 + AA 容差 0.5 | 16/16 过 |
+| G7 版本兼容 | 包 vs 运行时算法主版本一致 | 16/16 过 |
 
 **门禁有效性已验证**：故意构造的三类坏作品（隐身画→G5、越界圆→G6、超前版本→G7）全部被筛掉（见 `examples/m0-report.json` 的 badWorks）。
 
@@ -68,8 +70,14 @@ node tools/validate-package.mjs path/to/xxx.art.json
 - canonical JSON：键字典序排列，指纹 = SHA256(canonical JSON)；
 - 颜色一律 `#rrggbb`，禁止 rgba/命名色（保证渲染器解析一致）；
 - opacity 为元素级语义（同时作用于 fill 与 stroke，元素内不重复混色）；
-- fill 与 stroke 至少其一；stroke 必须带正 `stroke_width`；linecap（butt/round/square）与 linejoin（miter/round/bevel）可选；
+- fill 与 stroke 至少其一；stroke 必须带正 `stroke_width`；linecap（butt/round/square）与 linejoin（miter/round/bevel）可选；path 支持 M/L/Q 段与 closed 闭合；
 - 同主版本内字段只增不改（G7 兼容承诺）。
+
+## 调色板
+
+`src/palette.js` 注册表内置五个调色板：`dorian`（多利安）、`nocturne`（夜曲）、`aubade`（晨曲，唯一浅背景）、`rhapsody`（狂想曲，高饱和撞色）、`reverie`（幻想曲，低饱和雾感）。
+
+每个调色板 = 背景 + 6 前景色 + 3 点缀色，颜色一律 `#rrggbb`。算法参数里的 `palette` 枚举**从注册表键派生**（`Object.keys(PALETTES)`）——新增调色板零算法改动，新名即刻全算法可用。
 
 跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
 
@@ -113,6 +121,8 @@ src/
     packed-circles.js    贪心圆填充
     mosaic-tiles.js      抖动网格拼贴
     wave-lines.js        正弦波纹线族
+    voronoi-shards.js    泰森多边形碎片（半平面裁剪）
+    bezier-ribbons.js    闭合贝塞尔月牙彩带（path fill 首覆盖）
   renderers/
     svg.js               IR → SVG 字符串（无 DOM 依赖）
     canvas.js            IR → Canvas2D 调用（Node/浏览器共用）
@@ -124,9 +134,9 @@ tools/
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
-test/                    node --test，59 项
+test/                    node --test，66 项
 dist/
-  gallery.html           画廊单文件产物（构建生成，已入库可直接打开）
+  gallery.html           画廊单文件产物（28 作品，构建生成，已入库可直接打开）
 examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
 
@@ -138,3 +148,6 @@ examples/                hero-* 三渲染器产物 + m0-report.json + gallery-pr
 - [x] M2 三渲染器 + 全部门禁（WebGL 后端 + G5/G6/G7 + 坏作品筛查验证）
 - [x] M3 画廊 + 导出（单文件 gallery.html + 重摇种子 + SVG/PNG/.art.json 导出）
 - [x] M4 算法扩展 + 公开文档（五算法 + 描边元素级 alpha 模板修复 + linecap 补齐）
+- [x] A1 算法扩展二期（七算法：voronoi-shards 半平面裁剪 + bezier-ribbons 填补 path fill 空缺）
+- [x] A2 调色板系统化（五调色板 + palette 枚举从注册表派生，新增零算法改动）
+- [x] A3 仓库公开发布

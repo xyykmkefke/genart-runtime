@@ -12,7 +12,7 @@
  * 真子集），跳过的格子露出背景形成呼吸感。
  */
 import { mulberry32, range } from "../prng.js";
-import { getPalette, mixHex } from "../palette.js";
+import { getPalette, mixHex, PALETTES } from "../palette.js";
 import { backgroundRect, round4 } from "./util.js";
 
 export const ALGORITHM = { id: "mosaic-tiles", version: "1.0.0" };
@@ -22,7 +22,7 @@ export const PARAMS_SCHEMA = {
   rows: { type: "int", min: 8, max: 40, default: 20 },
   skipRate: { type: "float", min: 0, max: 0.5, default: 0.12 },
   accentRate: { type: "float", min: 0, max: 0.5, default: 0.08 },
-  palette: { type: "enum", options: ["dorian", "nocturne"], default: "nocturne" },
+  palette: { type: "enum", options: Object.keys(PALETTES), default: "nocturne" },
 };
 
 export function validateParams(params) {

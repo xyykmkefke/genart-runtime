@@ -9,17 +9,17 @@
  * 输入 params（由 PARAMS_SCHEMA 定义，运行时据此校验）：
  *   symmetry  整数 3–16，花瓣对称数
  *   layers    整数 1–6，层数（内层花瓣短、颜色深）
- *   palette   调色板名（dorian / nocturne）
+ *   palette   调色板名（palette.js 注册表全部键）
  */
 import { mulberry32, range, intRange } from "../prng.js";
-import { getPalette, mixHex } from "../palette.js";
+import { getPalette, mixHex, PALETTES } from "../palette.js";
 
 export const ALGORITHM = { id: "radial-petals", version: "1.0.0" };
 
 export const PARAMS_SCHEMA = {
   symmetry: { type: "int", min: 3, max: 16, default: 8 },
   layers: { type: "int", min: 1, max: 6, default: 5 },
-  palette: { type: "enum", options: ["dorian", "nocturne"], default: "dorian" },
+  palette: { type: "enum", options: Object.keys(PALETTES), default: "dorian" },
 };
 
 /** 按 schema 校验 params（未知字段报错、缺失字段取默认值——显式而非静默）。 */

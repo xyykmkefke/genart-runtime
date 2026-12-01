@@ -14,6 +14,24 @@ export const PALETTES = {
     petals: ["#95d5b2", "#52b788", "#2d6a4f", "#a2d2ff", "#cdb4db", "#ffafcc"],
     hearts: ["#ffe5ec", "#ffc2d1", "#fb6f92"],
   },
+  aubade: {
+    // 晨曲：唯一浅背景调色板，配深色前景（G5 对比度按前景/背景双向成立）
+    background: "#f4ede4",
+    petals: ["#264653", "#2a5d4e", "#8a3b2f", "#b0661f", "#5b4a8a", "#31576b"],
+    hearts: ["#e76f51", "#e9c46a", "#6b2f3a"],
+  },
+  rhapsody: {
+    // 狂想曲：深紫底高饱和撞色
+    background: "#12081f",
+    petals: ["#ff4d6d", "#ff9e5e", "#ffd23f", "#3ddc97", "#4cc9f0", "#b388eb"],
+    hearts: ["#fff3b0", "#ff8fa3", "#c1ffef"],
+  },
+  reverie: {
+    // 幻想曲：低饱和雾感，明度仍保持 G5 可过（实测地板 ~5+）
+    background: "#101418",
+    petals: ["#8f9bb3", "#a8b8d8", "#c9ad9f", "#9db4a0", "#b59cc9", "#d0c2a8"],
+    hearts: ["#e3d5c4", "#c9d8c5", "#d8c9e3"],
+  },
 };
 
 /** 取调色板；未知名字直接抛错（不静默回退，符合"静默失败最贵"）。 */

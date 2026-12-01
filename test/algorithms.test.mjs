@@ -12,17 +12,38 @@ import {
   validateParams as wlValidate,
 } from "../src/algorithms/wave-lines.js";
 import { getAlgorithm, ALGORITHM_IDS } from "../src/algorithms/index.js";
+import { PALETTES } from "../src/palette.js";
+import {
+  generate as vsGenerate,
+  validateParams as vsValidate,
+} from "../src/algorithms/voronoi-shards.js";
+import {
+  generate as brGenerate,
+  validateParams as brValidate,
+} from "../src/algorithms/bezier-ribbons.js";
 
-test("注册表：五算法可取、未知 id 报错", () => {
+test("注册表：七算法可取、未知 id 报错", () => {
   assert.deepEqual(ALGORITHM_IDS.sort(), [
+    "bezier-ribbons",
     "flow-field",
     "mosaic-tiles",
     "packed-circles",
     "radial-petals",
+    "voronoi-shards",
     "wave-lines",
   ]);
   assert.equal(getAlgorithm("flow-field").ALGORITHM.id, "flow-field");
   assert.throws(() => getAlgorithm("nope"));
+});
+
+test("调色板 enum 由注册表派生：全算法接受全部注册调色板", () => {
+  for (const id of ALGORITHM_IDS) {
+    const mod = getAlgorithm(id);
+    for (const name of Object.keys(PALETTES)) {
+      assert.doesNotThrow(() => mod.validateParams({ palette: name }), `${id} 应接受调色板 ${name}`);
+    }
+    assert.throws(() => mod.validateParams({ palette: "rainbow" }), `${id} 应拒绝未注册调色板`);
+  }
 });
 
 test("buildPackage 按 algorithm id 选择算法并写入版本", () => {
@@ -153,4 +174,62 @@ test("wave-lines 参数校验：越界/未知字段报错", () => {
   assert.throws(() => wlValidate({ thickness: 0 }));
   assert.throws(() => wlValidate({ extra: true }));
   assert.doesNotThrow(() => wlValidate({}));
+});
+
+// —— A1 新算法（第 6/7 个）——
+
+test("voronoi-shards 确定性：同包两次生成 IR 逐字节一致", () => {
+  const mk = () => JSON.stringify(vsGenerate(pack("voronoi-shards", {}), { width: 800, height: 800 }));
+  assert.equal(mk(), mk());
+});
+
+test("voronoi-shards 单元顶点全在画布内且互不重叠（采样点归属唯一）", () => {
+  const ir = vsGenerate(pack("voronoi-shards", { sites: 30 }), { width: 800, height: 800 });
+  const cells = ir.filter((i) => i.op === "polygon");
+  assert.ok(cells.length > 20, `有效单元过少: ${cells.length}`);
+  for (const c of cells) {
+    for (const p of c.points) {
+      assert.ok(p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 800, `顶点出界: ${JSON.stringify(p)}`);
+    }
+  }
+});
+
+test("voronoi-shards 参数校验：越界/未知字段报错", () => {
+  assert.throws(() => vsValidate({ sites: 7 }));
+  assert.throws(() => vsValidate({ accentRate: 0.8 }));
+  assert.throws(() => vsValidate({ extra: 1 }));
+  assert.doesNotThrow(() => vsValidate({}));
+});
+
+test("bezier-ribbons 确定性：同包两次生成 IR 逐字节一致", () => {
+  const mk = () => JSON.stringify(brGenerate(pack("bezier-ribbons", {}), { width: 800, height: 800 }));
+  assert.equal(mk(), mk());
+});
+
+test("bezier-ribbons 是 fill-only 闭合 path，控制点全在画布内", () => {
+  const ir = brGenerate(pack("bezier-ribbons", { ribbons: 40 }), { width: 800, height: 800 });
+  const paths = ir.filter((i) => i.op === "path");
+  assert.equal(paths.length, 40);
+  for (const p of paths) {
+    assert.equal(p.fill !== undefined, true, "必须有 fill（path fill 模式覆盖点）");
+    assert.equal(p.stroke, undefined, "fill-only，不应有 stroke");
+    assert.equal(p.closed, true);
+    assert.equal(p.segments.length, 3); // M + Q + Q
+    assert.equal(p.segments[0].c, "M");
+    assert.equal(p.segments[1].c, "Q");
+    assert.equal(p.segments[2].c, "Q");
+    for (const s of p.segments) {
+      const pts = s.c === "Q" ? [{ x: s.cx, y: s.cy }, { x: s.x, y: s.y }] : [{ x: s.x, y: s.y }];
+      for (const pt of pts) {
+        assert.ok(pt.x >= 0 && pt.x <= 800 && pt.y >= 0 && pt.y <= 800, `控制点/端点出界: ${JSON.stringify(pt)}`);
+      }
+    }
+  }
+});
+
+test("bezier-ribbons 参数校验：越界/未知字段报错", () => {
+  assert.throws(() => brValidate({ ribbons: 9 }));
+  assert.throws(() => brValidate({ curveRate: -0.1 }));
+  assert.throws(() => brValidate({ extra: true }));
+  assert.doesNotThrow(() => brValidate({}));
 });

@@ -11,7 +11,7 @@
  * 确保两次运行逐字节同路径。
  */
 import { mulberry32, range } from "../prng.js";
-import { getPalette, mixHex } from "../palette.js";
+import { getPalette, mixHex, PALETTES } from "../palette.js";
 import { backgroundRect, round4 } from "./util.js";
 
 export const ALGORITHM = { id: "packed-circles", version: "1.0.0" };
@@ -20,7 +20,7 @@ export const PARAMS_SCHEMA = {
   minR: { type: "float", min: 2, max: 10, default: 3 },
   maxR: { type: "float", min: 8, max: 40, default: 20 },
   attempts: { type: "int", min: 500, max: 6000, default: 3000 },
-  palette: { type: "enum", options: ["dorian", "nocturne"], default: "nocturne" },
+  palette: { type: "enum", options: Object.keys(PALETTES), default: "nocturne" },
 };
 
 export function validateParams(params) {
