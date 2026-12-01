@@ -56,6 +56,9 @@ function assertInCanvas(v, name, max, where) {
 
 function assertSegments(segments, canvas, where) {
   if (!Array.isArray(segments) || segments.length < 2) fail(`${where}: segments 至少 2 段`);
+  // 首段必须是 M：SVG/Canvas 对以 L 开头的路径解释分叉（Canvas 隐式 moveTo，SVG 非法），
+  // 且无起点时位移残差统计没有锚点
+  if (segments[0].c !== "M") fail(`${where}.segments[0]: 首段必须是 M（moveto），收到 ${JSON.stringify(segments[0].c)}`);
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i];
     const sw = `${where}.segments[${i}]`;
