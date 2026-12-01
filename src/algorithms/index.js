@@ -5,11 +5,15 @@
 import * as radialPetals from "./radial-petals.js";
 import * as flowField from "./flow-field.js";
 import * as packedCircles from "./packed-circles.js";
+import * as mosaicTiles from "./mosaic-tiles.js";
+import * as waveLines from "./wave-lines.js";
 
 export const ALGORITHMS = {
   [radialPetals.ALGORITHM.id]: radialPetals,
   [flowField.ALGORITHM.id]: flowField,
   [packedCircles.ALGORITHM.id]: packedCircles,
+  [mosaicTiles.ALGORITHM.id]: mosaicTiles,
+  [waveLines.ALGORITHM.id]: waveLines,
 };
 
 export const ALGORITHM_IDS = Object.keys(ALGORITHMS);

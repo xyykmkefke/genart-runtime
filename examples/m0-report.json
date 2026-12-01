@@ -288,8 +288,8 @@
           "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
           "supersample": 2,
           "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.00175,
-          "canvas_vs_webgl_rate": 0.002125,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
           "samples": 40000,
           "threshold_rate": 0.02,
           "ok": true
@@ -351,8 +351,8 @@
           "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
           "supersample": 2,
           "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.013675,
-          "canvas_vs_webgl_rate": 0.0148,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
           "samples": 40000,
           "threshold_rate": 0.02,
           "ok": true
@@ -499,6 +499,258 @@
         "G6_bounds": {
           "ok": true,
           "checked": 630,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "mosaic-tiles",
+      "id": "urn:art:mosaictiles-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 17.38,
+          "strict_rate": 0.01585,
+          "strict_max_distance": 68.77,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 2.154,
+          "worstColor": "#2d6a4f",
+          "strongShare": 0.964,
+          "total": 361,
+          "background": "#0b0f2a",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 362,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "mosaic-tiles",
+      "id": "urn:art:mosaictiles-777",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 18.6,
+          "strict_rate": 0.023875,
+          "strict_max_distance": 81.42,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 3.151,
+          "worstColor": "#b46b7b",
+          "strongShare": 1,
+          "total": 716,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 717,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "wave-lines",
+      "id": "urn:art:wavelines-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 20.1,
+          "strict_rate": 0.012,
+          "strict_max_distance": 73.08,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 3.535,
+          "worstColor": "#ab96c3",
+          "strongShare": 1,
+          "total": 22,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 23,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "wave-lines",
+      "id": "urn:art:wavelines-2026",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 17.49,
+          "strict_rate": 0.011375,
+          "strict_max_distance": 71.83,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 2.006,
+          "worstColor": "#2d6a4f",
+          "strongShare": 0.85,
+          "total": 40,
+          "background": "#0b0f2a",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 41,
           "violations": [],
           "tolerance": 0.5
         },

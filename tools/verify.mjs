@@ -76,6 +76,10 @@ function sampleSpecs() {
     { algorithm: "flow-field", seed: 314, params: { curves: 1200, steps: 64, stepLen: 2.5, palette: "nocturne" } },
     { algorithm: "packed-circles", seed: 42, params: { minR: 3, maxR: 20, attempts: 3000, palette: "nocturne" } },
     { algorithm: "packed-circles", seed: 2718, params: { minR: 4, maxR: 32, attempts: 2500, palette: "dorian" } },
+    { algorithm: "mosaic-tiles", seed: 42, params: {} },
+    { algorithm: "mosaic-tiles", seed: 777, params: { cols: 28, rows: 28, skipRate: 0.08, accentRate: 0.12, palette: "dorian" } },
+    { algorithm: "wave-lines", seed: 42, params: {} },
+    { algorithm: "wave-lines", seed: 2026, params: { rows: 40, waves: 5, amplitude: 22, thickness: 5, palette: "nocturne" } },
   ];
 }
 

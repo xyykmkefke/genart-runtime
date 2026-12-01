@@ -1,0 +1,1 @@
+{"algorithm":{"id":"wave-lines","version":"1.0.0"},"fingerprint":"sha256:5591aff203a22b74a0252b6484347a09df4814e4e87228f751aa5304cdd0bf08","format":"genart/1","id":"urn:art:wavelines-42","params":{"amplitude":16,"palette":"dorian","rows":22,"thickness":3.5,"waves":3},"render":{"height":800,"target":"svg","width":800},"seed":42}

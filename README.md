@@ -1,48 +1,97 @@
-# genart-runtime · 生成艺术运行时内核
+# genart-runtime · 可复现生成艺术运行时
 
-> M3 已完成（2026-12-01）：**单文件画廊页 dist/gallery.html（25 KB，双击即用）**。
-> 当前状态：M0+M1+M2+M3 全部落地，剩余 M4（算法扩展 + 公开文档）。
+> 一个可携带的"作品包"格式（`.art.json`）+ 本地运行时：同一个包在任何渲染器上生成**同一张画**，并带质量门禁自动筛掉坏作品。
+>
+> 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-## 这是什么
+当前状态：**M0–M4 全部完成**。五个算法、三渲染器、七道门禁、单文件画廊，测试 59 项全绿。
 
-一个可携带的"作品包"格式（`.art.json`）+ 本地运行时：同一个包在任何渲染器上生成同一张画，并带质量门禁自动筛掉差作品。作品是数据（配方卡），不是一次渲染的像素。
+完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
-完整立项依据见 `../参考/立项方案.md`。
-
-## 画廊（M3）
+## 快速开始
 
 ```bash
-npm run build:gallery   # 产出 dist/gallery.html（单文件，无外部请求）
+npm install
+npm test               # 59 项测试
+npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
+npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
+npm run preview:gallery  # 核验画廊交付物：抽包验指纹 + 渲染缩略拼图
+
+# 校验任意 .art.json（外部可用，JSON 报告 + 摘要）
+node tools/validate-package.mjs path/to/xxx.art.json
 ```
 
-双击打开即用：12 幅内嵌作品包（配方卡）在打开时由确定性算法即时渲染；点开详情可
-**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
-作品是数据不是像素——把 .art.json 发给别人，任何运行时都能复现同一张画。
+## 画廊
 
-跨环境要点：作品包指纹用纯 JS 同步 SHA-256（`src/hash.js`，与 node:crypto
-用 NIST 向量对照验证）——浏览器与 Node 走同一份指纹代码；`package.js` 因此
-不再依赖 node:crypto。
+双击打开 `dist/gallery.html` 即用：**20 幅内嵌作品包**（五算法 × 4）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
 
-## 门禁实测数据（8 包，三渲染器，各 40000 采样点）
+单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
 
-| 门禁 | 口径 | 实测 |
+## 五个算法
+
+| 算法 | 画风 | 对 IR 的压力测试点 |
 |---|---|---|
-| G2 指纹 / G3 复现 | SHA256 重算 / 双次渲染逐字节一致 | 8/8 全过 |
-| G4 SVG vs Canvas | blur=2 后采样，阈值 1% | 8/8 = **0.000%** |
-| G4w ±WebGL | blur=4 + 2× 超采样，阈值 2%（近似渲染） | 0.00%–1.49%，8/8 过 |
-| G5 配色对比度 | 地板 1.2 + ≥60% 元素达 WCAG 3.0 | 8/8 过（实测地板 1.50–4.24，覆盖 80%–100%） |
-| G6 不越界 | 顶点区间按描边半宽收缩 + AA 容差 0.5 | 8/8 过 |
-| G7 版本兼容 | 包 vs 运行时主版本一致 | 8/8 过 |
+| `radial-petals` | 放射花瓣 | fill 模式、polygon 规模化、旋转几何 |
+| `flow-field` | 流场线条 | stroke 模式、数万段折线、linecap/linejoin |
+| `packed-circles` | 贪心圆填充 | circle 规模化、循环确定性（每步依赖全部历史） |
+| `mosaic-tiles` | 抖动网格拼贴 | polygon 大批量（~350 片）、跳格分支的 RNG 消耗纪律 |
+| `wave-lines` | 正弦波纹线族 | path 的 Q 二次曲线密度、linecap 三枚举混用、行间 opacity 渐变 |
 
-**门禁有效性已验证**：故意构造的三类坏作品（隐身画/越界圆/超前版本）全部被对应门禁筛掉（见报告 badWorks）。
+每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
-## 实测教训（M2 新增两条，总计六条）
+## 三渲染器
 
-1. **绝对 3.0 对比度阈值会错杀好作品**：低对比"轻语"笔触是合法美学（好作品实测 min 1.50–3.06），改成双层门禁（地板抓隐身画 + 覆盖率保可读性），阈值有实测分布背书。
-2. **G6 的描边半宽是收缩不是放宽**：墨迹从顶点向外延伸半宽，顶点允许区间应收窄；实现反了会漏掉贴边粗线。同期 flow-field 也补了半宽边距（门禁反向驱动算法修正）。
-3. **NDC 归一化与帧缓冲分辨率解耦**：WebGL 超采样时若用帧缓冲尺寸归一化 IR 坐标，画面会缩进四分之一画布（实测 90% 不匹配）。
+同一份 IR（与渲染器无关的几何指令集：circle / polygon / path，fill/stroke 双模式）由三个后端各自消费：
 
-M1 教训（fill 默认黑色陷阱、AA 不敏感比对）见 spec §8。
+- **SVG**（resvg-js）：字符串拼装，无 DOM 依赖；
+- **Canvas2D**（@napi-rs/canvas）：Node/浏览器共用同一份代码；
+- **WebGL**（浏览器原生 / Node headless-gl）：几何三角化 + 描边转填充，2× 超采样模拟 MSAA。
+
+## 七道门禁（G1-G7）
+
+| 门禁 | 口径 | 12 包实测 |
+|---|---|---|
+| G1/G2 格式+指纹 | canonical JSON（键字典序）+ SHA256 重算一致 | 12/12 过 |
+| G3 复现 | 同渲染器双次渲染逐字节相同 | 12/12 全等 |
+| G4 跨渲染 | SVG vs Canvas，blur=2 采样，阈值 1% | 12/12 = **0.000%** |
+| G4-WebGL | ±WebGL，blur=4 + 2× 超采样，阈值 2%（近似渲染） | 12/12 = **0.000%** |
+| G5 对比度 | 双层：地板 1.2 抓隐身画 + ≥60% 元素达 WCAG 3.0 | 12/12 过（地板 1.50–4.24，覆盖 80%–100%） |
+| G6 不越界 | 顶点区间按描边半宽收缩 + AA 容差 0.5 | 12/12 过 |
+| G7 版本兼容 | 包 vs 运行时算法主版本一致 | 12/12 过 |
+
+**门禁有效性已验证**：故意构造的三类坏作品（隐身画→G5、越界圆→G6、超前版本→G7）全部被筛掉（见 `examples/m0-report.json` 的 badWorks）。
+
+## 格式规范
+
+`spec/genart-format-spec.md`（genart/1 v1.0.0）+ `spec/genart-1.schema.json`（JSON Schema draft-07，`additionalProperties: false`）。要点：
+
+- canonical JSON：键字典序排列，指纹 = SHA256(canonical JSON)；
+- 颜色一律 `#rrggbb`，禁止 rgba/命名色（保证渲染器解析一致）；
+- opacity 为元素级语义（同时作用于 fill 与 stroke，元素内不重复混色）；
+- fill 与 stroke 至少其一；stroke 必须带正 `stroke_width`；linecap（butt/round/square）与 linejoin（miter/round/bevel）可选；
+- 同主版本内字段只增不改（G7 兼容承诺）。
+
+跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
+
+## 确定性契约（算法作者必读）
+
+1. 所有随机性来自 `seed` 派生的 mulberry32（`src/prng.js`），禁止 `Math.random()`；
+2. 禁止依赖 `Date` / `performance.now()` / 设备 DPI / 字体环境；
+3. **分支即状态**：每个 RNG 消耗路径（含提前 continue/break）必须逐运行一致；
+4. 颜色一律 `#rrggbb`；坐标用 `round4`（与 SVG 序列化对齐）；
+5. 同 seed + 同 params + 同算法版本 → IR 逐字节一致（G3 验证）；
+6. 描边顶点要预留半宽边距（G6 口径：顶点允许区间按半宽收缩）。
+
+## 实测教训（八条，全部来自门禁真实抓捕）
+
+1. **SVG fill 默认黑色陷阱**（M1）：stroke-only 指令漏 `fill="none"` 会按规范闭合成黑色填充，深色背景下肉眼不可见——渲染器自动补齐，教训写进 spec §8。
+2. **AA 差异误判**（M1）：细线逐点误差 16%–41% 全是抗锯齿，blur 后采样归零；WebGL 用更大 blur 半径。
+3. **NDC 与帧缓冲解耦**（M2）：超采样时误用帧缓冲尺寸归一化 IR 坐标 → 画面缩进四分之一画布。
+4. **绝对 3.0 对比度阈值错杀好作品**（M2）：改双层门禁（地板 + 覆盖率），阈值有实测分布背书。
+5. **G6 描边半宽是收缩不是放宽**（M2）：墨迹从顶点向外延伸，实现反了会漏掉贴边粗线。
+6. **元素内自重叠重复混色**（M4）：描边三角化的关节扇与四边形重叠，直接 SRC_ALPHA 混合会把粗描边中心线的 alpha 平方（实测 SVG vs WebGL 失配 5.08%）；改模板两遍法（掩码 + 单次合成）后归零。
+7. **linecap 语义必须显式实现**（M4）：WebGL 旧版一律画圆帽，butt/square 帽在端点漂移；现已按枚举实现（square 帽 = 切向延伸半宽）。
+8. **坐标变换只能套一层**（M4）：给按 IR 坐标设计的绘制函数传 NDC 坐标会被二次变换扔出画布——全屏四边形必须用 IR 坐标定义。
 
 ## 结构
 
@@ -55,47 +104,31 @@ src/
   ir.js                  IR 中间表示 + 校验（circle/polygon/path，fill/stroke 双模式）
   palette.js             命名调色板与颜色工具
   package.js             作品包构建 / 规范化 JSON / SHA256 指纹（G1/G2）
+  hash.js                纯 JS 同步 SHA-256（跨环境指纹，node:crypto 对照验证）
   gates.js               门禁：比较原语 + G5 对比度 / G6 越界 / G7 版本兼容
   algorithms/
     index.js             算法注册表（id → 模块）
-    radial-petals.js     放射花瓣（填充类）
-    flow-field.js        流场线条（描边类）
+    radial-petals.js     放射花瓣
+    flow-field.js        流场线条
     packed-circles.js    贪心圆填充
+    mosaic-tiles.js      抖动网格拼贴
+    wave-lines.js        正弦波纹线族
   renderers/
     svg.js               IR → SVG 字符串（无 DOM 依赖）
     canvas.js            IR → Canvas2D 调用（Node/浏览器共用）
-    webgl.js             IR → WebGL（耳切三角化 + 描边转填充；浏览器原生 WebGL / Node headless-gl）
-  hash.js                纯 JS 同步 SHA-256（跨环境指纹，node:crypto 对照验证）
+    webgl.js             IR → WebGL（三角化 + 描边模板两遍合成 + linecap）
   browser-entry.js       浏览器运行时入口（重摇种子 / 渲染 / 导出 / 画廊装配）
 tools/
   verify.mjs             验收总控：三渲染器 + G1-G7 + 坏作品筛查 + 报告
-  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html
-  diagnose-*.mjs 等      差异根因诊断链（M1 建）
-test/                    node --test，52 项
+  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（20 作品）
+  gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
+  validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
+  diagnose-*.mjs         差异根因诊断链（M1/M4）
+test/                    node --test，59 项
 dist/
   gallery.html           画廊单文件产物（构建生成，已入库可直接打开）
-examples/                hero-* 三渲染器产物 + m0-report.json
+examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
-
-## 用法
-
-```bash
-npm install
-npm test          # 52 项测试
-npm run verify    # 三渲染器验收：输出 m0-report.json + hero-* 产物
-npm run build:gallery  # 画廊单文件（dist/gallery.html）
-
-# 校验任意 .art.json（外部可用，JSON 报告 + 摘要）
-node tools/validate-package.mjs path/to/xxx.art.json
-```
-
-## 确定性契约（算法作者必读）
-
-1. 所有随机性来自 `seed` 派生的 mulberry32（`src/prng.js`），禁止 `Math.random()`；
-2. 禁止依赖 `Date` / `performance.now()` / 设备 DPI / 字体环境；
-3. 颜色一律 `#rrggbb`；坐标建议 `round4`（与 SVG 序列化对齐）；
-4. 同 seed + 同 params + 同算法版本 → IR 逐字节一致，G3 门禁会验证；
-5. stroke-only 指令交由渲染器自动补 `fill="none"`；折线推荐 `linejoin/linecap: "round"`。
 
 ## 路线图
 
@@ -104,4 +137,4 @@ node tools/validate-package.mjs path/to/xxx.art.json
 - [x] M1b 格式正式化（spec v1.0.0 + JSON Schema + validate-package.mjs）
 - [x] M2 三渲染器 + 全部门禁（WebGL 后端 + G5/G6/G7 + 坏作品筛查验证）
 - [x] M3 画廊 + 导出（单文件 gallery.html + 重摇种子 + SVG/PNG/.art.json 导出）
-- [ ] M4 算法扩展 + 公开文档
+- [x] M4 算法扩展 + 公开文档（五算法 + 描边元素级 alpha 模板修复 + linecap 补齐）

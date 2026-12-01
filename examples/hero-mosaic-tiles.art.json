@@ -1,0 +1,1 @@
+{"algorithm":{"id":"mosaic-tiles","version":"1.0.0"},"fingerprint":"sha256:9d079dd3c2eefe4be072090b14f5a41432fe6e6e9b7e05bd3805b4a2ba42e9bb","format":"genart/1","id":"urn:art:mosaictiles-42","params":{"accentRate":0.08,"cols":20,"palette":"nocturne","rows":20,"skipRate":0.12},"render":{"height":800,"target":"svg","width":800},"seed":42}
