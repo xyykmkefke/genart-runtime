@@ -14,7 +14,7 @@
  * 按此收紧 y 区间即可让全部顶点（含控制点）远离画布边一个半宽。
  */
 import { mulberry32, range } from "../prng.js";
-import { getPalette, mixHex } from "../palette.js";
+import { getPalette, mixHex, PALETTES } from "../palette.js";
 import { backgroundRect, round4 } from "./util.js";
 
 export const ALGORITHM = { id: "wave-lines", version: "1.0.0" };
@@ -24,7 +24,7 @@ export const PARAMS_SCHEMA = {
   amplitude: { type: "float", min: 4, max: 40, default: 16 },
   waves: { type: "int", min: 2, max: 6, default: 3 },
   thickness: { type: "float", min: 1, max: 8, default: 3.5 },
-  palette: { type: "enum", options: ["dorian", "nocturne"], default: "dorian" },
+  palette: { type: "enum", options: Object.keys(PALETTES), default: "dorian" },
 };
 
 export function validateParams(params) {

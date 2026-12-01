@@ -7,6 +7,8 @@ import * as flowField from "./flow-field.js";
 import * as packedCircles from "./packed-circles.js";
 import * as mosaicTiles from "./mosaic-tiles.js";
 import * as waveLines from "./wave-lines.js";
+import * as voronoiShards from "./voronoi-shards.js";
+import * as bezierRibbons from "./bezier-ribbons.js";
 
 export const ALGORITHMS = {
   [radialPetals.ALGORITHM.id]: radialPetals,
@@ -14,6 +16,8 @@ export const ALGORITHMS = {
   [packedCircles.ALGORITHM.id]: packedCircles,
   [mosaicTiles.ALGORITHM.id]: mosaicTiles,
   [waveLines.ALGORITHM.id]: waveLines,
+  [voronoiShards.ALGORITHM.id]: voronoiShards,
+  [bezierRibbons.ALGORITHM.id]: bezierRibbons,
 };
 
 export const ALGORITHM_IDS = Object.keys(ALGORITHMS);

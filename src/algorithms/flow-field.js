@@ -9,7 +9,7 @@
  * 位置积分用 round4 截断，保证 SVG 与 Canvas 消费的数值完全一致。
  */
 import { mulberry32, range } from "../prng.js";
-import { getPalette, mixHex } from "../palette.js";
+import { getPalette, mixHex, PALETTES } from "../palette.js";
 import { backgroundRect, round4 } from "./util.js";
 
 export const ALGORITHM = { id: "flow-field", version: "1.0.0" };
@@ -18,7 +18,7 @@ export const PARAMS_SCHEMA = {
   curves: { type: "int", min: 100, max: 2000, default: 800 },
   steps: { type: "int", min: 16, max: 96, default: 48 },
   stepLen: { type: "float", min: 1.5, max: 6, default: 3 },
-  palette: { type: "enum", options: ["dorian", "nocturne"], default: "dorian" },
+  palette: { type: "enum", options: Object.keys(PALETTES), default: "dorian" },
 };
 
 /** 按 schema 校验 params（float 类型为 M0 新增，未知字段报错、缺失补默认）。 */

@@ -1,0 +1,1 @@
+{"algorithm":{"id":"voronoi-shards","version":"1.0.0"},"fingerprint":"sha256:82c6db20daeef28264c343ded4e120c81329e13727d04e55b62b1e3b3207cd6f","format":"genart/1","id":"urn:art:voronoishards-42","params":{"accentRate":0.06,"palette":"nocturne","sites":48},"render":{"height":800,"target":"svg","width":800},"seed":42}
