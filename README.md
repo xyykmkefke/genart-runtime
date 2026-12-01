@@ -1,12 +1,27 @@
 # genart-runtime · 生成艺术运行时内核
 
-> M2 已完成（2026-12-01）：**三渲染器（SVG/Canvas/WebGL）+ G1-G7 全部门禁**。
+> M3 已完成（2026-12-01）：**单文件画廊页 dist/gallery.html（25 KB，双击即用）**。
+> 当前状态：M0+M1+M2+M3 全部落地，剩余 M4（算法扩展 + 公开文档）。
 
 ## 这是什么
 
 一个可携带的"作品包"格式（`.art.json`）+ 本地运行时：同一个包在任何渲染器上生成同一张画，并带质量门禁自动筛掉差作品。作品是数据（配方卡），不是一次渲染的像素。
 
 完整立项依据见 `../参考/立项方案.md`。
+
+## 画廊（M3）
+
+```bash
+npm run build:gallery   # 产出 dist/gallery.html（单文件，无外部请求）
+```
+
+双击打开即用：12 幅内嵌作品包（配方卡）在打开时由确定性算法即时渲染；点开详情可
+**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
+作品是数据不是像素——把 .art.json 发给别人，任何运行时都能复现同一张画。
+
+跨环境要点：作品包指纹用纯 JS 同步 SHA-256（`src/hash.js`，与 node:crypto
+用 NIST 向量对照验证）——浏览器与 Node 走同一份指纹代码；`package.js` 因此
+不再依赖 node:crypto。
 
 ## 门禁实测数据（8 包，三渲染器，各 40000 采样点）
 
@@ -49,11 +64,16 @@ src/
   renderers/
     svg.js               IR → SVG 字符串（无 DOM 依赖）
     canvas.js            IR → Canvas2D 调用（Node/浏览器共用）
-    webgl.js             IR → WebGL（耳切三角化 + 描边转填充 + 2× 超采样降采样）
+    webgl.js             IR → WebGL（耳切三角化 + 描边转填充；浏览器原生 WebGL / Node headless-gl）
+  hash.js                纯 JS 同步 SHA-256（跨环境指纹，node:crypto 对照验证）
+  browser-entry.js       浏览器运行时入口（重摇种子 / 渲染 / 导出 / 画廊装配）
 tools/
   verify.mjs             验收总控：三渲染器 + G1-G7 + 坏作品筛查 + 报告
+  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html
   diagnose-*.mjs 等      差异根因诊断链（M1 建）
-test/                    node --test，48 项
+test/                    node --test，52 项
+dist/
+  gallery.html           画廊单文件产物（构建生成，已入库可直接打开）
 examples/                hero-* 三渲染器产物 + m0-report.json
 ```
 
@@ -61,8 +81,9 @@ examples/                hero-* 三渲染器产物 + m0-report.json
 
 ```bash
 npm install
-npm test          # 48 项测试
+npm test          # 52 项测试
 npm run verify    # 三渲染器验收：输出 m0-report.json + hero-* 产物
+npm run build:gallery  # 画廊单文件（dist/gallery.html）
 
 # 校验任意 .art.json（外部可用，JSON 报告 + 摘要）
 node tools/validate-package.mjs path/to/xxx.art.json
@@ -82,5 +103,5 @@ node tools/validate-package.mjs path/to/xxx.art.json
 - [x] M1a IR 表达力验证（三算法全绿 + fill=none 陷阱修复）
 - [x] M1b 格式正式化（spec v1.0.0 + JSON Schema + validate-package.mjs）
 - [x] M2 三渲染器 + 全部门禁（WebGL 后端 + G5/G6/G7 + 坏作品筛查验证）
-- [ ] M3 画廊 + PNG/SVG 导出
+- [x] M3 画廊 + 导出（单文件 gallery.html + 重摇种子 + SVG/PNG/.art.json 导出）
 - [ ] M4 算法扩展 + 公开文档
