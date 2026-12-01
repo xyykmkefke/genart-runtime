@@ -1,0 +1,58 @@
+{
+  "canvas": { "width": 800, "height": 800 },
+  "parts": [
+    { "id": "antenna-rod", "role": "body", "width": 10, "segments": [{ "c": "M", "x": 400, "y": 150 }, { "c": "L", "x": 400, "y": 220 }] },
+    { "id": "antenna-ball", "role": "accent", "shape": { "type": "ellipse", "cx": 400, "cy": 130, "rx": 24, "ry": 24 } },
+    { "id": "ear-bolt-l", "role": "accent", "shape": { "type": "polygon", "points": [{ "x": 222, "y": 318 }, { "x": 252, "y": 330 }, { "x": 222, "y": 342 }] } },
+    { "id": "ear-bolt-r", "role": "accent", "shape": { "type": "polygon", "points": [{ "x": 578, "y": 318 }, { "x": 548, "y": 330 }, { "x": 578, "y": 342 }] } },
+    { "id": "arm-l", "role": "body", "width": 18, "segments": [{ "c": "M", "x": 278, "y": 540 }, { "c": "L", "x": 205, "y": 575 }] },
+    { "id": "arm-r", "role": "body", "width": 18, "segments": [{ "c": "M", "x": 522, "y": 540 }, { "c": "L", "x": 595, "y": 575 }] },
+    { "id": "leg-l", "role": "body", "width": 20, "segments": [{ "c": "M", "x": 330, "y": 680 }, { "c": "L", "x": 330, "y": 740 }] },
+    { "id": "leg-r", "role": "body", "width": 20, "segments": [{ "c": "M", "x": 470, "y": 680 }, { "c": "L", "x": 470, "y": 740 }] },
+    { "id": "head", "role": "body", "shape": { "type": "path", "segments": [
+      { "c": "M", "x": 270, "y": 220 },
+      { "c": "L", "x": 530, "y": 220 },
+      { "c": "Q", "cx": 550, "cy": 220, "x": 550, "y": 240 },
+      { "c": "L", "x": 550, "y": 460 },
+      { "c": "Q", "cx": 550, "cy": 480, "x": 530, "y": 480 },
+      { "c": "L", "x": 270, "y": 480 },
+      { "c": "Q", "cx": 250, "cy": 480, "x": 250, "y": 460 },
+      { "c": "L", "x": 250, "y": 240 },
+      { "c": "Q", "cx": 250, "cy": 220, "x": 270, "y": 220 }
+    ] } },
+    { "id": "face-screen", "role": "soft", "shape": { "type": "polygon", "points": [
+      { "x": 290, "y": 260 }, { "x": 510, "y": 260 }, { "x": 510, "y": 440 }, { "x": 290, "y": 440 }
+    ] } },
+    { "id": "eye-l", "role": "eye", "shape": { "type": "ellipse", "cx": 355, "cy": 330, "rx": 28, "ry": 28 } },
+    { "id": "eye-r", "role": "eye", "shape": { "type": "ellipse", "cx": 445, "cy": 330, "rx": 28, "ry": 28 } },
+    { "id": "pupil-l", "role": "pupil", "shape": { "type": "ellipse", "cx": 355, "cy": 332, "rx": 13, "ry": 13 } },
+    { "id": "pupil-r", "role": "pupil", "shape": { "type": "ellipse", "cx": 445, "cy": 332, "rx": 13, "ry": 13 } },
+    { "id": "mouth", "role": "line", "width": 6, "segments": [
+      { "c": "M", "x": 350, "y": 395 },
+      { "c": "Q", "cx": 400, "cy": 415, "x": 450, "y": 395 }
+    ] },
+    { "id": "torso", "role": "body", "shape": { "type": "path", "segments": [
+      { "c": "M", "x": 300, "y": 500 },
+      { "c": "L", "x": 500, "y": 500 },
+      { "c": "Q", "cx": 520, "cy": 500, "x": 520, "y": 520 },
+      { "c": "L", "x": 520, "y": 660 },
+      { "c": "Q", "cx": 520, "cy": 680, "x": 500, "y": 680 },
+      { "c": "L", "x": 300, "y": 680 },
+      { "c": "Q", "cx": 280, "cy": 680, "x": 280, "y": 660 },
+      { "c": "L", "x": 280, "y": 520 },
+      { "c": "Q", "cx": 280, "cy": 500, "x": 300, "y": 500 }
+    ] } },
+    { "id": "chest-panel", "role": "soft", "shape": { "type": "polygon", "points": [
+      { "x": 320, "y": 530 }, { "x": 480, "y": 530 }, { "x": 480, "y": 640 }, { "x": 320, "y": 640 }
+    ] } },
+    { "id": "button-1", "role": "pupil", "shape": { "type": "ellipse", "cx": 360, "cy": 570, "rx": 16, "ry": 16 } },
+    { "id": "button-2", "role": "pupil", "shape": { "type": "ellipse", "cx": 400, "cy": 585, "rx": 16, "ry": 16 } },
+    { "id": "button-3", "role": "pupil", "shape": { "type": "ellipse", "cx": 440, "cy": 570, "rx": 16, "ry": 16 } },
+    { "id": "foot-l", "role": "soft", "shape": { "type": "polygon", "points": [
+      { "x": 305, "y": 742 }, { "x": 360, "y": 742 }, { "x": 360, "y": 762 }, { "x": 305, "y": 762 }
+    ] } },
+    { "id": "foot-r", "role": "soft", "shape": { "type": "polygon", "points": [
+      { "x": 440, "y": 742 }, { "x": 495, "y": 742 }, { "x": 495, "y": 762 }, { "x": 440, "y": 762 }
+    ] } }
+  ]
+}
