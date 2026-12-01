@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 + 动画扩展全部完成**。八个算法、五调色板、三渲染器、七道门禁、单文件画廊（含 4 幅动画）、动画时序规范，测试 73 项全绿。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法全部完成**。九个算法（含骨架扁平插画）、五调色板、三渲染器、七道门禁、单文件画廊（含 4 幅动画）、动画时序规范、骨架 schema，测试 82 项全绿，门禁 22 包全过。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -12,7 +12,7 @@
 
 ```bash
 npm install
-npm test               # 73 项测试
+npm test               # 82 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
 npm run build:pwa      # 产出 dist/pwa/（多文件 PWA：可安装、离线缓存、实验室面板）
@@ -50,6 +50,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | `voronoi-shards` | 泰森多边形碎片 | 半平面裁剪纯算术确定性、耳切对任意凸多边形的适应性 |
 | `bezier-ribbons` | 闭合月牙彩带 | **path fill 模式首个真实覆盖**、凹多边形耳切、贝塞尔凸包性质 |
 | `orbit-petals` | 轨道花瓣（动画） | **时序扩展首个实现**：骨架固定姿态随时间（RNG 与 t 无关）、整圈旋转 + 分层呼吸保证 f(0)≡f(1) |
+| `skeleton-flat` | 骨架扁平插画（可验证文生图） | **语义层首个实现**：骨架 JSON 进 params 参与指纹，seed 只控风格（配色+细节抖动），同骨架异 seed 换外衣 |
 
 每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
@@ -97,6 +98,12 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 三条硬契约：**作品包仍是单文件配方卡**（不存帧，时间参数化）、**RNG 与 t 无关**（骨架固定姿态随时间）、**必须循环**（f(0) ≡ f(1)）。渲染器零改动；门禁按采样帧（t = 0, 1/3, 2/3）验证 G2–G7；画廊详情页自动播放。无 `animation` 字段 = 静态作品，行为与旧版完全一致（指纹向后兼容）。
 
+## 骨架（可验证文生图语义层）
+
+`spec/skeleton-schema-v1.md` + `src/skeleton.js`：骨架 JSON = 单主体扁平插画的语义数据（有序部件列表 + 风格槽位 role），由 `skeleton-flat` 算法渲染——**骨架进 params 参与指纹**，seed 只控风格化（对比度约束选色 + 细节抖动）。
+
+示范骨架：`examples/skeletons/cat.json`（S1 示范猫转写）与 `bot.json`（第二主体证一般性）。同骨架异 seed/异调色板 = 同形异色的身份唯一作品。
+
 跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
 
 ## 确定性契约（算法作者必读）
@@ -125,10 +132,12 @@ node tools/validate-package.mjs path/to/xxx.art.json
 spec/
   genart-format-spec.md   genart/1 格式规范 v1.0.0（对外可分享）
   genart-animation-spec.md 时序扩展规范 v1.0.0（动画声明 + generateFrame 契约）
+  skeleton-schema-v1.md   骨架 schema v1.0.0（可验证文生图语义层）
   genart-1.schema.json    JSON Schema draft-07（含可选 animation 字段）
 src/
   prng.js                mulberry32 确定性 PRNG（禁 Math.random/Date）
   ir.js                  IR 中间表示 + 校验（circle/polygon/path，fill/stroke 双模式）
+  skeleton.js            骨架 schema 校验（skeleton/1：有序部件 + 风格槽位 role）
   animation.js           动画运行时：包 + 相位 t → 帧 IR（组合矩阵校验）
   palette.js             命名调色板与颜色工具
   package.js             作品包构建 / 规范化 JSON / SHA256 指纹（G1/G2）
@@ -144,6 +153,7 @@ src/
     voronoi-shards.js    泰森多边形碎片（半平面裁剪）
     bezier-ribbons.js    闭合贝塞尔月牙彩带（path fill 首覆盖）
     orbit-petals.js      轨道花瓣（动画示范，时序扩展首实现）
+    skeleton-flat.js     骨架扁平插画（可验证文生图语义层，seed 只控风格）
   renderers/
     svg.js               IR → SVG 字符串（无 DOM 依赖）
     canvas.js            IR → Canvas2D 调用（Node/浏览器共用）
@@ -157,7 +167,7 @@ tools/
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
-test/                    node --test，73 项
+test/                    node --test，82 项
 dist/
   gallery.html           画廊单文件产物（32 作品含 4 动画，构建生成，已入库可直接打开）
   pwa/                   PWA 多文件产物（index.html + runtime.js + sw.js + manifest + 图标，构建生成，已入库）
@@ -177,3 +187,4 @@ examples/                hero-* 三渲染器产物 + m0-report.json + gallery-pr
 - [x] A3 仓库公开发布
 - [x] 动画支持（时序 IR 扩展：animation 声明 + generateFrame 契约 + 采样帧门禁 + 画廊播放）
 - [x] PWA 版（多文件分发：可安装 + SW 离线缓存 + 实验室参数面板；单文件画廊保持不变）
+- [x] S2 骨架算法（skeleton/1 schema + skeleton-flat：同骨架异 seed 换外衣，门禁 22 包全过）

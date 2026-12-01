@@ -6,7 +6,7 @@
  *   - examples/hero-<algo>.svg / .svg.png / .canvas.png / .webgl.png / .art.json
  *   - examples/m0-report.json（结构化结果，统计读这份，不数日志行）
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
@@ -68,6 +68,10 @@ function svgToPixels(svg, width, height) {
 
 /** M0/M1 验收样例：每个算法 2 个包，覆盖不同 seed / 参数 / 调色板。 */
 function sampleSpecs() {
+  // S2 骨架：从 examples/skeletons/ 装载（单一事实来源，与测试共用）
+  const loadSkeleton = (name) => JSON.parse(readFileSync(join(ROOT, "examples/skeletons", name), "utf8"));
+  const catSkeleton = loadSkeleton("cat.json");
+  const botSkeleton = loadSkeleton("bot.json");
   return [
     { algorithm: "radial-petals", seed: 42, params: { symmetry: 8, layers: 5, palette: "dorian" } },
     { algorithm: "radial-petals", seed: 2026, params: { symmetry: 12, layers: 3, palette: "nocturne" } },
@@ -85,6 +89,13 @@ function sampleSpecs() {
     { algorithm: "voronoi-shards", seed: 555, params: { sites: 90, accentRate: 0.1, palette: "rhapsody" } },
     { algorithm: "bezier-ribbons", seed: 42, params: {} },
     { algorithm: "bezier-ribbons", seed: 808, params: { ribbons: 60, curveRate: 0.8, accentRate: 0.15, palette: "aubade" } },
+    // S2 骨架：同骨架异 seed 换外衣 + 异调色板 + 第二主体
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: catSkeleton, palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 2026, params: { skeleton: catSkeleton, palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 7, params: { skeleton: catSkeleton, palette: "nocturne" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: catSkeleton, palette: "aubade" } },
+    { algorithm: "skeleton-flat", seed: 314, params: { skeleton: botSkeleton, palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 618, params: { skeleton: botSkeleton, palette: "rhapsody" } },
   ];
 }
 

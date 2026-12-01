@@ -10,6 +10,7 @@ import * as waveLines from "./wave-lines.js";
 import * as voronoiShards from "./voronoi-shards.js";
 import * as bezierRibbons from "./bezier-ribbons.js";
 import * as orbitPetals from "./orbit-petals.js";
+import * as skeletonFlat from "./skeleton-flat.js";
 
 export const ALGORITHMS = {
   [radialPetals.ALGORITHM.id]: radialPetals,
@@ -20,6 +21,7 @@ export const ALGORITHMS = {
   [voronoiShards.ALGORITHM.id]: voronoiShards,
   [bezierRibbons.ALGORITHM.id]: bezierRibbons,
   [orbitPetals.ALGORITHM.id]: orbitPetals,
+  [skeletonFlat.ALGORITHM.id]: skeletonFlat,
 };
 
 export const ALGORITHM_IDS = Object.keys(ALGORITHMS);
