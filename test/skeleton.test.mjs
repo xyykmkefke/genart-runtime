@@ -198,3 +198,54 @@ test("rect 骨架（house）门禁：G5/G6 全过", async () => {
   assert.ok(checkContrast(ir).ok, "house G5");
   assert.ok(checkBounds(ir, RENDER).ok, "house G6");
 });
+
+// ————— P3b: skeleton-combo 多主体（骨架数组并排） —————
+
+import { generate as scGenerate, validateParams as scValidate } from "../src/algorithms/skeleton-combo.js";
+
+function comboPack(seed, params) {
+  return buildPackage({ algorithm: "skeleton-combo", seed, params, render: RENDER });
+}
+
+test("combo validateParams：2–4 骨架必需、非法骨架带序号报错、gap/jitter 边界", () => {
+  assert.throws(() => scValidate({}), /2–4 个骨架/);
+  assert.throws(() => scValidate({ skeletons: [catSkeleton] }), /2–4 个骨架/);
+  const five = [catSkeleton, botSkeleton, catSkeleton, botSkeleton, catSkeleton];
+  assert.throws(() => scValidate({ skeletons: five }), /2–4 个骨架/);
+  assert.throws(() => scValidate({ skeletons: [catSkeleton, { canvas: { width: 10 }, parts: [] }] }), /skeletons\[1\]/);
+  assert.doesNotThrow(() => scValidate({ skeletons: [catSkeleton, botSkeleton] }));
+  assert.throws(() => scValidate({ skeletons: [catSkeleton, botSkeleton], gap: -1 }), /gap/);
+  assert.throws(() => scValidate({ skeletons: [catSkeleton, botSkeleton], gap: 300 }), /gap/);
+});
+
+test("combo generate：确定性指纹 + 顺序/种子敏感", () => {
+  const p1 = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian" });
+  const p2 = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian" });
+  assert.equal(p1.fingerprint, p2.fingerprint, "同输入逐字节一致");
+  const swapped = comboPack(42, { skeletons: [botSkeleton, catSkeleton], palette: "dorian" });
+  assert.notEqual(p1.fingerprint, swapped.fingerprint, "主体顺序进指纹");
+  const otherSeed = comboPack(7, { skeletons: [catSkeleton, botSkeleton], palette: "dorian" });
+  assert.notEqual(p1.fingerprint, otherSeed.fingerprint, "seed 进指纹");
+});
+
+test("combo 几何：主体不越子视口、分隔带无坐标（gap=40, n=2）", () => {
+  const pack = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian", gap: 40, jitter: 0 });
+  const ir = scGenerate(pack, pack.render);
+  const lo = 380, hi = 420; // 子视口 [0,380] 与 [420,800] 之间的分隔带
+  const inGap = ir.slice(1).some((inst) => {
+    const xs = [];
+    if (inst.points) for (const p of inst.points) xs.push(p.x);
+    if (inst.segments) for (const sgm of inst.segments) xs.push(sgm.x, sgm.cx ?? sgm.x);
+    if (inst.cx !== undefined) xs.push(inst.cx + inst.r, inst.cx - inst.r);
+    return xs.some((x) => x > lo && x < hi);
+  });
+  assert.equal(inGap, false, "除背景外无坐标落入分隔带");
+});
+
+test("combo 门禁：G5 对比度与 G6 出界全过", () => {
+  // checkContrast/checkBounds 已在文件顶部导入
+  const pack = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian" });
+  const ir = scGenerate(pack, pack.render);
+  assert.ok(checkContrast(ir).ok, "combo G5");
+  assert.ok(checkBounds(ir, RENDER).ok, "combo G6");
+});

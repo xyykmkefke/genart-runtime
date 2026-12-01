@@ -61,7 +61,7 @@ export function validateParams(params = {}) {
 
 // ————— 风格层：角色 → 颜色（确定性；先过滤候选、后 RNG 挑选） —————
 
-function assignColors(rng, pal) {
+export function assignColors(rng, pal) {
   const bg = pal.background;
   const all = [...pal.petals, ...pal.hearts];
   const strong = all.filter((c) => contrastRatio(c, bg) >= 3.0);
@@ -115,25 +115,23 @@ function assignColors(rng, pal) {
   return { body, soft, accent, eye, pupil, highlight, blush, stripe, line, whisker };
 }
 
-// ————— 几何层：骨架坐标 → IR（等比缩放 + 居中） —————
+// ————— 几何层：骨架坐标 → IR（等比缩放 + 居中；视口参数化供 combo 复用） —————
 
 const ELLIPSE_SEGS = 48;
 
-export function generate(spec, render) {
-  const { seed, params } = spec;
-  const { skeleton, palette: paletteName, jitter } = params;
-  const pal = getPalette(paletteName);
-  const rng = mulberry32(seed);
-  const colors = assignColors(rng, pal);
-
+/**
+ * 把一个骨架按等比缩放映射进视口（render 坐标系内的子矩形），返回 IR 指令（不含背景）。
+ * viewport: { x, y, width, height }；skeleton-flat 传全画布视口，输出与 v1.0.0 逐字节一致。
+ */
+export function skeletonViewportIR(skeleton, colors, rng, pal, jitter, viewport) {
   const { canvas } = skeleton;
-  const s = Math.min(render.width / canvas.width, render.height / canvas.height);
-  const ox = (render.width - canvas.width * s) / 2;
-  const oy = (render.height - canvas.height * s) / 2;
+  const s = Math.min(viewport.width / canvas.width, viewport.height / canvas.height);
+  const ox = viewport.x + (viewport.width - canvas.width * s) / 2;
+  const oy = viewport.y + (viewport.height - canvas.height * s) / 2;
   const X = (x) => round4(x * s + ox);
   const Y = (y) => round4(y * s + oy);
 
-  const ir = [backgroundRect(pal.background, render.width, render.height)];
+  const ir = [];
 
   for (const part of skeleton.parts) {
     if (part.shape) {
@@ -182,21 +180,21 @@ export function generate(spec, render) {
       const width = Math.max(1, round4(part.width * s));
       const half = width / 2;
       const amp = part.role === "whisker" || part.role === "line" ? jitter * s : 0;
-      const clampC = (v, max) => Math.min(max - half - 0.6, Math.max(half + 0.6, v));
+      const clampC = (v, min, max) => Math.min(max - half - 0.6, Math.max(min + half + 0.6, v));
       const segments = part.segments.map((seg) => {
         if (seg.c === "Q") {
           return {
             c: "Q",
             cx: X(seg.cx),
             cy: Y(seg.cy),
-            x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), render.width) : X(seg.x),
-            y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), render.height) : Y(seg.y),
+            x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), viewport.x, viewport.x + viewport.width) : X(seg.x),
+            y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), viewport.y, viewport.y + viewport.height) : Y(seg.y),
           };
         }
         return {
           c: seg.c,
-          x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), render.width) : X(seg.x),
-          y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), render.height) : Y(seg.y),
+          x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), viewport.x, viewport.x + viewport.width) : X(seg.x),
+          y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), viewport.y, viewport.y + viewport.height) : Y(seg.y),
         };
       });
       ir.push({
@@ -209,6 +207,17 @@ export function generate(spec, render) {
       });
     }
   }
+  return ir;
+}
+
+export function generate(spec, render) {
+  const { seed, params } = spec;
+  const { skeleton, palette: paletteName, jitter } = params;
+  const pal = getPalette(paletteName);
+  const rng = mulberry32(seed);
+  const colors = assignColors(rng, pal);
+  const ir = [backgroundRect(pal.background, render.width, render.height)];
+  ir.push(...skeletonViewportIR(skeleton, colors, rng, pal, jitter, { x: 0, y: 0, width: render.width, height: render.height }));
   return ir;
 }
 

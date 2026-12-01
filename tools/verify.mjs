@@ -102,6 +102,10 @@ function sampleSpecs() {
   ...gallerySkeletons.map((skeleton) => ({ algorithm: "skeleton-flat", seed: 42, params: { skeleton, palette: "dorian" } })),
   // P3a shape 扩展：rect + 多 shape 混用示范
   { algorithm: "skeleton-flat", seed: 42, params: { skeleton: loadSkeleton("house.json"), palette: "dorian" } },
+  // P3b 多主体：skeleton-combo 并排布局 + 异调色板 + 三主体
+  { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [catSkeleton, botSkeleton], palette: "dorian", gap: 40 } },
+  { algorithm: "skeleton-combo", seed: 2026, params: { skeletons: [catSkeleton, botSkeleton], palette: "rhapsody", gap: 40 } },
+  { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [loadSkeleton("penguin.json"), loadSkeleton("rabbit.json"), loadSkeleton("tea.json")], palette: "aubade", gap: 24 } },
 ];
 }
 

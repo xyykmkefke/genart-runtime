@@ -57,6 +57,10 @@ export function curatedPackages() {
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("christmas-tree"), palette: "aubade" } },
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("tea"), palette: "dorian" } },
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("house"), palette: "dorian" } },
+    // P3b 多主体：skeleton-combo 左右并排（同画布多主体，各自独立选色）
+    { algorithm: "skeleton-combo", seed: 42, params: { skeletons: [skeleton("cat"), skeleton("bot")], palette: "dorian", gap: 40 } },
+    { algorithm: "skeleton-combo", seed: 2026, params: { skeletons: [skeleton("penguin"), skeleton("rabbit")], palette: "aubade", gap: 32 } },
+    { algorithm: "skeleton-combo", seed: 7, params: { skeletons: [skeleton("snowman"), skeleton("rocket"), skeleton("tea")], palette: "rhapsody", gap: 24 } },
   ];
   return specs.map((spec) => {
     const { animation, ...rest } = spec;

@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成全部完成**。九个算法（含骨架扁平插画）、五调色板、三渲染器、七道门禁、单文件画廊（42 作品含 4 幅动画与 10 幅骨架插画）、动画时序规范、骨架 schema，测试 82 项全绿，门禁 29 包全过。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（46 作品含 4 幅动画、11 幅骨架插画与 3 幅多主体组合）、动画时序规范、骨架 schema，测试 88 项全绿，门禁 33 包全过。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -24,7 +24,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 ## 画廊
 
-双击打开 `dist/gallery.html` 即用：**42 幅内嵌作品包**（含 4 幅动画作品与 10 幅骨架扁平插画）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
+双击打开 `dist/gallery.html` 即用：**46 幅内嵌作品包**（含 4 幅动画、11 幅骨架扁平插画与 3 幅多主体组合）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
 
 单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
 
@@ -102,7 +102,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 `spec/skeleton-schema-v1.md` + `src/skeleton.js`：骨架 JSON = 单主体扁平插画的语义数据（有序部件列表 + 风格槽位 role），由 `skeleton-flat` 算法渲染——**骨架进 params 参与指纹**，seed 只控风格化（对比度约束选色 + 细节抖动）。
 
-示范骨架：`examples/skeletons/` 共 10 个主体——cat.json（S1 示范猫转写）、bot.json（第二主体证一般性），以及语义层管线产出的 7 个入库骨架（雪人/火箭/蘑菇/企鹅/兔子/圣诞树/茶杯）与 rect 多 shape 混用示范 house（P3a）。同骨架异 seed/异调色板 = 同形异色的身份唯一作品。骨架作品已收进画廊与 PWA（`tools/curated-works.mjs`）。
+示范骨架：`examples/skeletons/` 共 10 个主体——cat.json（S1 示范猫转写）、bot.json（第二主体证一般性），以及语义层管线产出的 7 个入库骨架（雪人/火箭/蘑菇/企鹅/兔子/圣诞树/茶杯）与 rect 多 shape 混用示范 house（P3a）。同骨架异 seed/异调色板 = 同形异色的身份唯一作品。骨架作品已收进画廊与 PWA（`tools/curated-works.mjs`）；多主体组合由 `skeleton-combo`（第 10 个算法，P3b）承载——骨架数组左右并排、每主体独立子随机流选色，主体顺序与数组都进指纹。
 
 跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
 
@@ -161,7 +161,7 @@ src/
   browser-entry.js       浏览器运行时入口（重摇种子 / 渲染 / 导出 / 画廊装配）
 tools/
   verify.mjs             验收总控：三渲染器 + G1-G7 + 坏作品筛查 + 报告
-  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（42 作品）
+  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（46 作品）
   build-pwa.mjs          esbuild 打包 → 多文件 PWA（dist/pwa/，含实验室面板与 SW）
   curated-works.mjs      画廊/PWA 共用的 42 件展品清单（单一事实来源）
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
@@ -169,7 +169,7 @@ tools/
   diagnose-*.mjs         差异根因诊断链（M1/M4）
 test/                    node --test，82 项
 dist/
-  gallery.html           画廊单文件产物（42 作品含 4 动画 + 10 骨架插画，构建生成，已入库可直接打开）
+  gallery.html           画廊单文件产物（46 作品含 4 动画 + 11 骨架插画 + 3 多主体，构建生成，已入库可直接打开）
   pwa/                   PWA 多文件产物（index.html + runtime.js + sw.js + manifest + 图标，构建生成，已入库）
 examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
