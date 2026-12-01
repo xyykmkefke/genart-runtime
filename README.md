@@ -15,6 +15,7 @@ npm install
 npm test               # 73 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
+npm run build:pwa      # 产出 dist/pwa/（多文件 PWA：可安装、离线缓存、实验室面板）
 npm run preview:gallery  # 核验画廊交付物：抽包验指纹 + 渲染缩略拼图
 
 # 校验任意 .art.json（外部可用，JSON 报告 + 摘要）
@@ -26,6 +27,16 @@ node tools/validate-package.mjs path/to/xxx.art.json
 双击打开 `dist/gallery.html` 即用：**32 幅内嵌作品包**（含 4 幅动画作品）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
 
 单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
+
+### PWA 版（dist/pwa/）
+
+`npm run build:pwa` 产出多文件 PWA 版（单文件画廊保持不变，两者作品清单一致）：
+
+- **可安装**：manifest + 应用图标（192/512，由 radial-petals 作品生成）；
+- **离线可用**：Service Worker 预缓存全部壳资源（cache-first），断网打开即完整画廊；
+- **实验室面板**：现场选算法（八种）/ 调色板（五种）/ 种子，即时渲染预览，导出 .art.json / PNG / SVG——渲染确定性意味着同样的输入永远得到同一指纹。
+
+注意：SW 仅在 http(s) 或 localhost 下注册（file:// 打开时页面仍可正常使用，只是不安装/不离线缓存）。
 
 ## 七个算法
 
@@ -140,13 +151,16 @@ src/
   browser-entry.js       浏览器运行时入口（重摇种子 / 渲染 / 导出 / 画廊装配）
 tools/
   verify.mjs             验收总控：三渲染器 + G1-G7 + 坏作品筛查 + 报告
-  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（20 作品）
+  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（32 作品）
+  build-pwa.mjs          esbuild 打包 → 多文件 PWA（dist/pwa/，含实验室面板与 SW）
+  curated-works.mjs      画廊/PWA 共用的 32 件展品清单（单一事实来源）
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
 test/                    node --test，73 项
 dist/
   gallery.html           画廊单文件产物（32 作品含 4 动画，构建生成，已入库可直接打开）
+  pwa/                   PWA 多文件产物（index.html + runtime.js + sw.js + manifest + 图标，构建生成，已入库）
 examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
 
@@ -162,3 +176,4 @@ examples/                hero-* 三渲染器产物 + m0-report.json + gallery-pr
 - [x] A2 调色板系统化（五调色板 + palette 枚举从注册表派生，新增零算法改动）
 - [x] A3 仓库公开发布
 - [x] 动画支持（时序 IR 扩展：animation 声明 + generateFrame 契约 + 采样帧门禁 + 画廊播放）
+- [x] PWA 版（多文件分发：可安装 + SW 离线缓存 + 实验室参数面板；单文件画廊保持不变）

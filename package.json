@@ -8,6 +8,7 @@
     "test": "node --test \"test/*.test.mjs\"",
     "verify": "node tools/verify.mjs",
     "build:gallery": "node tools/build-gallery.mjs",
+    "build:pwa": "node tools/build-pwa.mjs",
     "preview:gallery": "node tools/gallery-preview.mjs"
   },
   "engines": {

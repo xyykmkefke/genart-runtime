@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>genart 画廊 · 可复现的生成艺术</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0e12">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #0b0e12; color: #d8dee6;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  header p { margin: 6px 0 0; color: #8a93a0; font-size: 13px; }
+  .gallery-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 18px; padding: 24px 32px 48px;
+  }
+  .gallery-card {
+    all: unset; cursor: pointer; display: block; border-radius: 10px;
+    overflow: hidden; background: #12161c; border: 1px solid #1f2630;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .gallery-card:hover { transform: translateY(-3px); border-color: #3d4a5c; }
+  .gallery-card canvas { display: block; width: 100%; height: auto; }
+  .gallery-label { display: block; padding: 9px 12px; font-size: 12px; color: #8a93a0; }
+  .detail-overlay {
+    position: fixed; inset: 0; background: rgba(5, 7, 10, .82);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .detail-panel {
+    background: #12161c; border: 1px solid #2a3341; border-radius: 14px;
+    padding: 20px; max-width: 720px; width: min(92vw, 720px);
+  }
+  .detail-panel canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .detail-meta { color: #8a93a0; font-size: 13px; margin: 12px 0; line-height: 1.7; }
+  .detail-meta code { color: #5aa9e6; }
+  .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .detail-actions button, .lab button {
+    all: unset; cursor: pointer; padding: 8px 14px; border-radius: 8px;
+    background: #1c242f; border: 1px solid #2f3a48; font-size: 13px; color: #d8dee6;
+  }
+  .detail-actions button:hover, .lab button:hover { background: #26313f; }
+  .lab {
+    margin: 0 32px 56px; padding: 18px 20px; border-radius: 12px;
+    background: #12161c; border: 1px solid #1f2630;
+  }
+  .lab h2 { margin: 0 0 6px; font-size: 16px; }
+  .lab p.hint { margin: 0 0 14px; color: #8a93a0; font-size: 12px; }
+  .lab-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .lab-row label { font-size: 13px; color: #8a93a0; }
+  .lab-row select, .lab-row input {
+    background: #0b0e12; color: #d8dee6; border: 1px solid #2f3a48;
+    border-radius: 6px; padding: 6px 10px; font-size: 13px;
+  }
+  .lab-canvas { width: 320px; max-width: 100%; border-radius: 8px; border: 1px solid #1f2630; }
+  .lab-status { color: #8a93a0; font-size: 12px; margin-top: 10px; min-height: 1.4em; }
+  .lab-status code { color: #5aa9e6; }
+  footer { padding: 0 32px 40px; color: #5d6673; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>genart 画廊（PWA 版）</h1>
+  <p>作品是配方卡（.art.json），不是像素——同一张画在任何渲染器上复现。可安装、离线可用；下方「实验室」可现场调参生成自己的作品。</p>
+</header>
+<div id="app"></div>
+
+<section class="lab" id="lab">
+  <h2>实验室 · 调出自己的作品</h2>
+  <p class="hint">选算法、调色板与种子 → 渲染预览 → 导出 .art.json / PNG / SVG。渲染完全确定性：同样的输入永远得到同一张画与同一个指纹。</p>
+  <div class="lab-row">
+    <label>算法 <select id="lab-algo"><option value="radial-petals">放射花瓣</option>
+        <option value="flow-field">流场</option>
+        <option value="packed-circles">圆填充</option>
+        <option value="mosaic-tiles">马赛克拼贴</option>
+        <option value="wave-lines">波纹线</option>
+        <option value="voronoi-shards">泰森碎片</option>
+        <option value="bezier-ribbons">月牙彩带</option>
+        <option value="orbit-petals">轨道花瓣（动画）</option>
+        </select></label>
+    <label>调色板 <select id="lab-palette"><option value="dorian">dorian</option>
+        <option value="nocturne">nocturne</option>
+        <option value="aubade">aubade</option>
+        <option value="rhapsody">rhapsody</option>
+        <option value="reverie">reverie</option>
+        </select></label>
+    <label>种子 <input id="lab-seed" type="number" min="0" value="42" style="width:110px"></label>
+    <label id="lab-anim-row" style="display:none"><input id="lab-anim" type="checkbox" checked> 动画（30fps · 120帧循环）</label>
+    <button id="lab-render">🎨 渲染</button>
+    <button id="lab-reroll">🎲 随机种子</button>
+  </div>
+  <div class="lab-row">
+    <canvas id="lab-canvas" class="lab-canvas" width="800" height="800"></canvas>
+    <div>
+      <button id="lab-export-json">下载 .art.json</button>
+      <button id="lab-export-png">导出 PNG</button>
+      <button id="lab-export-svg">导出 SVG</button>
+    </div>
+  </div>
+  <div class="lab-status" id="lab-status"></div>
+</section>
+
+<footer>genart/1 · PWA 版（Service Worker 离线缓存）· 需通过 http(s) 托管访问 SW 才生效，双击本地文件打开时页面仍可正常使用 · genart-runtime</footer>
+<script>
+window.__GENART_PACKAGES__ = [{"format":"genart/1","id":"urn:art:radialpetals-42","seed":42,"algorithm":{"id":"radial-petals","version":"1.0.0"},"params":{"symmetry":8,"layers":5,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:04ef0de489602f95e399dbdc796387e68d24f17f8a3cf229e01cc1b013f6faea"},{"format":"genart/1","id":"urn:art:radialpetals-2026","seed":2026,"algorithm":{"id":"radial-petals","version":"1.0.0"},"params":{"symmetry":12,"layers":3,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:342612c929b5569ec261e9c3fd0267eade915697d44f19c1de7d2559484551a4"},{"format":"genart/1","id":"urn:art:radialpetals-7","seed":7,"algorithm":{"id":"radial-petals","version":"1.0.0"},"params":{"symmetry":5,"layers":6,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:8501dc0bcd2cc7536278339a0e396afc763a4adb4641af25aece7039bdaa7f0a"},{"format":"genart/1","id":"urn:art:radialpetals-9999","seed":9999,"algorithm":{"id":"radial-petals","version":"1.0.0"},"params":{"symmetry":16,"layers":2,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:d06a437a7df9612e5fdbb1e95b73408c753647106b3fb7dd273b6d76cc32ddcc"},{"format":"genart/1","id":"urn:art:flowfield-42","seed":42,"algorithm":{"id":"flow-field","version":"1.0.0"},"params":{"curves":800,"steps":48,"stepLen":3,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:f90eea96ec6c2981a7cd5b1c0c347129577f3c56e7f037c5d7d04cebb83b2513"},{"format":"genart/1","id":"urn:art:flowfield-314","seed":314,"algorithm":{"id":"flow-field","version":"1.0.0"},"params":{"curves":1200,"steps":64,"stepLen":2.5,"palette":"reverie"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:5dda79e8a4161ca21d39077e9608fb973fbc71a86d79fb27b1f07a9bdf4e40b6"},{"format":"genart/1","id":"urn:art:flowfield-88","seed":88,"algorithm":{"id":"flow-field","version":"1.0.0"},"params":{"curves":500,"steps":32,"stepLen":4,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:a0edfc1930cc610d3f8f3704128027ad9d5b12f66b0f68d199b8dee1997e2056"},{"format":"genart/1","id":"urn:art:flowfield-2048","seed":2048,"algorithm":{"id":"flow-field","version":"1.0.0"},"params":{"curves":300,"steps":96,"stepLen":2,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:bd12bbe43c02804fffb31dace6cba0b2201c531b0a2f95ff5f8efbbe412809f7"},{"format":"genart/1","id":"urn:art:packedcircles-42","seed":42,"algorithm":{"id":"packed-circles","version":"1.0.0"},"params":{"minR":3,"maxR":20,"attempts":3000,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:b450fffc3881234c0a35bba8b7ca6161a52f6373b95fe30608a61b8e56c11a62"},{"format":"genart/1","id":"urn:art:packedcircles-2718","seed":2718,"algorithm":{"id":"packed-circles","version":"1.0.0"},"params":{"minR":4,"maxR":32,"attempts":2500,"palette":"aubade"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:eb4eaef0947af85595a357e42261bf67a01be122b9249b84ad5f634c24f8a7ad"},{"format":"genart/1","id":"urn:art:packedcircles-1618","seed":1618,"algorithm":{"id":"packed-circles","version":"1.0.0"},"params":{"minR":2,"maxR":14,"attempts":4000,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:496390da0b0c6699e84730c96945e9fce27dd247d6eddd23ae4b530f3a0dfd27"},{"format":"genart/1","id":"urn:art:packedcircles-7","seed":7,"algorithm":{"id":"packed-circles","version":"1.0.0"},"params":{"minR":5,"maxR":40,"attempts":1500,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:24fa7790eb78619c80adf621b6a2899aaffb98cfa9db3fc253acf6575d94d36b"},{"format":"genart/1","id":"urn:art:mosaictiles-42","seed":42,"algorithm":{"id":"mosaic-tiles","version":"1.0.0"},"params":{"cols":20,"rows":20,"skipRate":0.12,"accentRate":0.08,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:9d079dd3c2eefe4be072090b14f5a41432fe6e6e9b7e05bd3805b4a2ba42e9bb"},{"format":"genart/1","id":"urn:art:mosaictiles-777","seed":777,"algorithm":{"id":"mosaic-tiles","version":"1.0.0"},"params":{"cols":28,"rows":28,"skipRate":0.08,"accentRate":0.12,"palette":"aubade"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:97577e6860959bb3e5e5720e011e9012f1f4bdb13aa2292306359ba054765f99"},{"format":"genart/1","id":"urn:art:mosaictiles-500","seed":500,"algorithm":{"id":"mosaic-tiles","version":"1.0.0"},"params":{"cols":12,"rows":12,"skipRate":0.2,"accentRate":0.08,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:237755db69a93a7bde1b392a94d7ce71adbda1fb6cb6833e50fbdef48184ebe6"},{"format":"genart/1","id":"urn:art:mosaictiles-8888","seed":8888,"algorithm":{"id":"mosaic-tiles","version":"1.0.0"},"params":{"cols":32,"rows":20,"skipRate":0.1,"accentRate":0.08,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:679019cab57f69197bd9be12d062aa45dc6188822bdd26dc99921f8543035b4f"},{"format":"genart/1","id":"urn:art:wavelines-42","seed":42,"algorithm":{"id":"wave-lines","version":"1.0.0"},"params":{"rows":22,"amplitude":16,"waves":3,"thickness":3.5,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:5591aff203a22b74a0252b6484347a09df4814e4e87228f751aa5304cdd0bf08"},{"format":"genart/1","id":"urn:art:wavelines-2026","seed":2026,"algorithm":{"id":"wave-lines","version":"1.0.0"},"params":{"rows":40,"amplitude":22,"waves":5,"thickness":5,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:45017259f511064469b758c19d1462ca7d062c52dce210014f9feac99183b132"},{"format":"genart/1","id":"urn:art:wavelines-314","seed":314,"algorithm":{"id":"wave-lines","version":"1.0.0"},"params":{"rows":14,"amplitude":34,"waves":2,"thickness":6,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:11e46bcfa3cbc7c405a83f19ea4c15eea0f6b761dc6e857de39d1fdf27b78751"},{"format":"genart/1","id":"urn:art:wavelines-99","seed":99,"algorithm":{"id":"wave-lines","version":"1.0.0"},"params":{"rows":28,"amplitude":12,"waves":4,"thickness":2,"palette":"reverie"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:d4c0b0a09be518c935b263c5f71c672b4e2683d1177a84a27afb464d3b2603a2"},{"format":"genart/1","id":"urn:art:voronoishards-42","seed":42,"algorithm":{"id":"voronoi-shards","version":"1.0.0"},"params":{"sites":48,"accentRate":0.06,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:82c6db20daeef28264c343ded4e120c81329e13727d04e55b62b1e3b3207cd6f"},{"format":"genart/1","id":"urn:art:voronoishards-555","seed":555,"algorithm":{"id":"voronoi-shards","version":"1.0.0"},"params":{"sites":90,"accentRate":0.1,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:b44b273ee56db64e2f3e576f31a5e86dda95fa3d5f97e1b772ced0778922485e"},{"format":"genart/1","id":"urn:art:voronoishards-314","seed":314,"algorithm":{"id":"voronoi-shards","version":"1.0.0"},"params":{"sites":20,"accentRate":0.06,"palette":"reverie"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:434d2e2ac6c194934d97db7bf922298abd6872aa723338f92fae7e482ea0d124"},{"format":"genart/1","id":"urn:art:voronoishards-618","seed":618,"algorithm":{"id":"voronoi-shards","version":"1.0.0"},"params":{"sites":60,"accentRate":0.06,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:c7e58bbcf321541cd0494852b842d0dfb5abc40fb62251ae544fe286e83bdff6"},{"format":"genart/1","id":"urn:art:bezierribbons-42","seed":42,"algorithm":{"id":"bezier-ribbons","version":"1.0.0"},"params":{"ribbons":28,"curveRate":0.55,"accentRate":0.1,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:48377b35ca5c762a5d7606c2b37711ff3d349719b29c0e1e75cc99ce4e4299c6"},{"format":"genart/1","id":"urn:art:bezierribbons-808","seed":808,"algorithm":{"id":"bezier-ribbons","version":"1.0.0"},"params":{"ribbons":60,"curveRate":0.8,"accentRate":0.15,"palette":"aubade"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:f74d122c7461bea795266e3b180eb52f17ec27a63bf862cd77ec988f2d0382c8"},{"format":"genart/1","id":"urn:art:bezierribbons-271","seed":271,"algorithm":{"id":"bezier-ribbons","version":"1.0.0"},"params":{"ribbons":18,"curveRate":0.3,"accentRate":0.1,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:03cb36c55b9b4d60e440cfda2b31c9d1198ee3b7e04a1f24a8f95a39f0146fe7"},{"format":"genart/1","id":"urn:art:bezierribbons-1618","seed":1618,"algorithm":{"id":"bezier-ribbons","version":"1.0.0"},"params":{"ribbons":36,"curveRate":0.55,"accentRate":0.1,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"fingerprint":"sha256:e8fb231afef472282f039b6e8f8cdd629fc516995d9df29097f2e4939e6f965b"},{"format":"genart/1","id":"urn:art:orbitpetals-42","seed":42,"algorithm":{"id":"orbit-petals","version":"1.0.0"},"params":{"petals":10,"layers":3,"swirl":1,"breatheAmp":0.06,"palette":"dorian"},"render":{"target":"svg","width":800,"height":800},"animation":{"fps":30,"frames":120},"fingerprint":"sha256:1396fd3e8422e12eb4439d6de419d7c5b4da0689960595e1c3d46e1874d32ff2"},{"format":"genart/1","id":"urn:art:orbitpetals-2026","seed":2026,"algorithm":{"id":"orbit-petals","version":"1.0.0"},"params":{"petals":16,"layers":4,"swirl":2,"breatheAmp":0.1,"palette":"nocturne"},"render":{"target":"svg","width":800,"height":800},"animation":{"fps":30,"frames":90},"fingerprint":"sha256:0a9537537bc17caf9d6598ca42bade29147834f93548abf5e7396d2357f51523"},{"format":"genart/1","id":"urn:art:orbitpetals-7","seed":7,"algorithm":{"id":"orbit-petals","version":"1.0.0"},"params":{"petals":6,"layers":2,"swirl":0,"breatheAmp":0.15,"palette":"rhapsody"},"render":{"target":"svg","width":800,"height":800},"animation":{"fps":24,"frames":96},"fingerprint":"sha256:7a9dbd0795c33f68e540a5ed81ea4d2c5bd47516268e81f00685a426f8a5b689"},{"format":"genart/1","id":"urn:art:orbitpetals-1618","seed":1618,"algorithm":{"id":"orbit-petals","version":"1.0.0"},"params":{"petals":20,"layers":3,"swirl":3,"breatheAmp":0.06,"palette":"reverie"},"render":{"target":"svg","width":800,"height":800},"animation":{"fps":30,"frames":150},"fingerprint":"sha256:31345133a43975bd1a3028dafb7a33b41907daed4d53969125d019d6e4796159"}];
+</script>
+<script src="runtime.js"></script>
+<script>
+(function () {
+  var api = window.__GENART__;
+  api.initGallery(document.getElementById("app"), window.__GENART_PACKAGES__);
+
+  // —— 实验室参数面板 ——
+  var algoSel = document.getElementById("lab-algo");
+  var paletteSel = document.getElementById("lab-palette");
+  var seedInput = document.getElementById("lab-seed");
+  var animRow = document.getElementById("lab-anim-row");
+  var animChk = document.getElementById("lab-anim");
+  var canvas = document.getElementById("lab-canvas");
+  var status = document.getElementById("lab-status");
+  var current = null;
+
+  function syncAnimRow() {
+    animRow.style.display = algoSel.value === "orbit-petals" ? "" : "none";
+  }
+  algoSel.addEventListener("change", syncAnimRow);
+  syncAnimRow();
+
+  function buildLabPack() {
+    var seed = Math.max(0, Math.floor(Number(seedInput.value) || 0));
+    var opts = {
+      algorithm: algoSel.value,
+      seed: seed,
+      params: { palette: paletteSel.value },
+      render: { target: "svg", width: 800, height: 800 },
+    };
+    if (algoSel.value === "orbit-petals" && animChk.checked) {
+      opts.animation = { fps: 30, frames: 120 };
+    }
+    return api.buildPackage(opts);
+  }
+
+  function renderLab() {
+    try {
+      current = buildLabPack();
+    } catch (e) {
+      status.textContent = "参数非法: " + e.message;
+      return;
+    }
+    api.renderToCanvas(canvas, current, 0);
+    status.innerHTML = "指纹 <code>" + current.fingerprint.slice(7, 19) + "…</code> · "
+      + current.algorithm.id + " · seed " + current.seed + " · " + current.params.palette
+      + (current.animation ? " · " + current.animation.frames + "帧@" + current.animation.fps + "fps" : "");
+  }
+
+  document.getElementById("lab-render").addEventListener("click", renderLab);
+  document.getElementById("lab-reroll").addEventListener("click", function () {
+    seedInput.value = Math.floor(Math.random() * 100000);
+    renderLab();
+  });
+  document.getElementById("lab-export-json").addEventListener("click", function () {
+    if (current) api.exportArtJSON(current);
+  });
+  document.getElementById("lab-export-png").addEventListener("click", function () {
+    if (current) api.exportPNG(canvas, current);
+  });
+  document.getElementById("lab-export-svg").addEventListener("click", function () {
+    if (current) api.exportSVG(current);
+  });
+  renderLab();
+
+  // —— Service Worker：仅 http(s) 下注册（file:// 无 SW）——
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    navigator.serviceWorker.register("sw.js").catch(function (e) {
+      console.warn("SW 注册失败（页面仍可用）:", e);
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "genart 画廊 · 可复现的生成艺术",
+  "short_name": "genart",
+  "description": "作品是配方卡（.art.json），不是像素——同一张画在任何渲染器上复现。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0e12",
+  "theme_color": "#0b0e12",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
