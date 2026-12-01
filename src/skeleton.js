@@ -75,7 +75,7 @@ function assertSegments(segments, canvas, where) {
 
 function assertShape(shape, canvas, where) {
   if (!shape || typeof shape !== "object") fail(`${where}: 缺少 shape`);
-  const unknown = Object.keys(shape).filter((k) => !["type", "cx", "cy", "rx", "ry", "points", "segments"].includes(k));
+  const unknown = Object.keys(shape).filter((k) => !["type", "cx", "cy", "rx", "ry", "x", "y", "w", "h", "points", "segments"].includes(k));
   if (unknown.length > 0) fail(`${where}: shape 存在未定义的字段: ${unknown.join(", ")}`);
   if (shape.type === "ellipse") {
     assertInCanvas(shape.cx, "cx", canvas.width, where);
@@ -88,6 +88,13 @@ function assertShape(shape, canvas, where) {
     if (shape.cx - r < 0 || shape.cx + r > canvas.width || shape.cy - r < 0 || shape.cy + r > canvas.height) {
       fail(`${where}: 椭圆外接圆超出画布`);
     }
+  } else if (shape.type === "rect") {
+    // P3a：轴对齐矩形（fill 部件），渲染层映射为 4 点 polygon
+    for (const k of ["x", "y", "w", "h"]) assertFiniteNumber(shape[k], k, where);
+    if (shape.w <= 0 || shape.h <= 0) fail(`${where}: w/h 必须为正`);
+    if (shape.x < 0 || shape.y < 0 || shape.x + shape.w > canvas.width || shape.y + shape.h > canvas.height) {
+      fail(`${where}: 矩形超出画布`);
+    }
   } else if (shape.type === "polygon") {
     if (!Array.isArray(shape.points) || shape.points.length < 3) fail(`${where}: polygon 至少 3 个点`);
     for (let i = 0; i < shape.points.length; i++) {
@@ -97,7 +104,7 @@ function assertShape(shape, canvas, where) {
   } else if (shape.type === "path") {
     assertSegments(shape.segments, canvas, where);
   } else {
-    fail(`${where}: 未知 shape.type ${JSON.stringify(shape.type)}（仅 ellipse/polygon/path）`);
+    fail(`${where}: 未知 shape.type ${JSON.stringify(shape.type)}（仅 ellipse/rect/polygon/path）`);
   }
 }
 

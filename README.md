@@ -102,7 +102,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 `spec/skeleton-schema-v1.md` + `src/skeleton.js`：骨架 JSON = 单主体扁平插画的语义数据（有序部件列表 + 风格槽位 role），由 `skeleton-flat` 算法渲染——**骨架进 params 参与指纹**，seed 只控风格化（对比度约束选色 + 细节抖动）。
 
-示范骨架：`examples/skeletons/` 共 9 个主体——cat.json（S1 示范猫转写）、bot.json（第二主体证一般性），以及语义层管线产出的 7 个入库骨架（雪人/火箭/蘑菇/企鹅/兔子/圣诞树/茶杯）。同骨架异 seed/异调色板 = 同形异色的身份唯一作品。骨架作品已收进画廊与 PWA（`tools/curated-works.mjs`）。
+示范骨架：`examples/skeletons/` 共 10 个主体——cat.json（S1 示范猫转写）、bot.json（第二主体证一般性），以及语义层管线产出的 7 个入库骨架（雪人/火箭/蘑菇/企鹅/兔子/圣诞树/茶杯）与 rect 多 shape 混用示范 house（P3a）。同骨架异 seed/异调色板 = 同形异色的身份唯一作品。骨架作品已收进画廊与 PWA（`tools/curated-works.mjs`）。
 
 跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
 

@@ -56,6 +56,7 @@ export function curatedPackages() {
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("rabbit"), palette: "dorian" } },
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("christmas-tree"), palette: "aubade" } },
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("tea"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("house"), palette: "dorian" } },
   ];
   return specs.map((spec) => {
     const { animation, ...rest } = spec;

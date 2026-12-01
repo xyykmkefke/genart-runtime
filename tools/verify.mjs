@@ -98,9 +98,11 @@ function sampleSpecs() {
     { algorithm: "skeleton-flat", seed: 42, params: { skeleton: catSkeleton, palette: "aubade" } },
     { algorithm: "skeleton-flat", seed: 314, params: { skeleton: botSkeleton, palette: "dorian" } },
     { algorithm: "skeleton-flat", seed: 618, params: { skeleton: botSkeleton, palette: "rhapsody" } },
-    // 画廊集成骨架：每个新主体一个门禁样例（seed/palette 与 T1/T2 看图核验组合一致）
-    ...gallerySkeletons.map((skeleton) => ({ algorithm: "skeleton-flat", seed: 42, params: { skeleton, palette: "dorian" } })),
-  ];
+  // 画廊集成骨架：每个新主体一个门禁样例（seed/palette 与 T1/T2 看图核验组合一致）
+  ...gallerySkeletons.map((skeleton) => ({ algorithm: "skeleton-flat", seed: 42, params: { skeleton, palette: "dorian" } })),
+  // P3a shape 扩展：rect + 多 shape 混用示范
+  { algorithm: "skeleton-flat", seed: 42, params: { skeleton: loadSkeleton("house.json"), palette: "dorian" } },
+];
 }
 
 const report = {

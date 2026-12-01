@@ -153,3 +153,48 @@ test("构建期拒绝坏骨架与无 generateFrame 的 animation 声明", () => 
     })
   );
 });
+
+// ————— P3a: rect shape（轴对齐矩形） —————
+
+test("rect shape：合法矩形过校验并渲染为 4 点 polygon", async () => {
+  const { validateSkeleton } = await import("../src/skeleton.js");
+  const { getAlgorithm } = await import("../src/algorithms/index.js");
+  const sk = {
+    canvas: { width: 400, height: 400 },
+    parts: [{ id: "box", role: "body", shape: { type: "rect", x: 100, y: 120, w: 200, h: 150 } }],
+  };
+  const clean = validateSkeleton(sk);
+  assert.equal(clean.parts[0].shape.w, 200);
+  const pack = buildPackage({ algorithm: "skeleton-flat", seed: 42, params: { skeleton: sk }, render: RENDER });
+  const ir = getAlgorithm("skeleton-flat").generate(pack, pack.render);
+  const poly = ir.find((i) => i.op === "polygon");
+  assert.ok(poly && poly.points.length === 4, "rect 应映射为 4 点 polygon");
+  assert.ok(poly.fill, "rect 是 fill 部件");
+});
+
+test("rect shape：负尺寸与出界拒绝", async () => {
+  const { validateSkeleton } = await import("../src/skeleton.js");
+  const base = () => ({
+    canvas: { width: 400, height: 400 },
+    parts: [{ id: "box", role: "body", shape: { type: "rect", x: 100, y: 100, w: 100, h: 100 } }],
+  });
+  const neg = base();
+  neg.parts[0].shape.w = -5;
+  assert.throws(() => validateSkeleton(neg), /w\/h 必须为正/);
+  const out = base();
+  out.parts[0].shape.x = 350;
+  out.parts[0].shape.w = 100; // 350+100 > 400
+  assert.throws(() => validateSkeleton(out), /矩形超出画布/);
+  const unknown = base();
+  unknown.parts[0].shape.type = "hexagon";
+  assert.throws(() => validateSkeleton(unknown), /未知 shape\.type/);
+});
+
+test("rect 骨架（house）门禁：G5/G6 全过", async () => {
+  const { checkContrast, checkBounds } = await import("../src/gates.js");
+  const house = JSON.parse(readFileSync(join(HERE, "examples", "skeletons", "house.json"), "utf8"));
+  const pack = buildPackage({ algorithm: "skeleton-flat", seed: 42, params: { skeleton: house }, render: RENDER });
+  const ir = getAlgorithm("skeleton-flat").generate(pack, pack.render);
+  assert.ok(checkContrast(ir).ok, "house G5");
+  assert.ok(checkBounds(ir, RENDER).ok, "house G6");
+});

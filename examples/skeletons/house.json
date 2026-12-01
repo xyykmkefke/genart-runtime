@@ -1,0 +1,19 @@
+{
+  "canvas": { "width": 800, "height": 800 },
+  "parts": [
+    { "id": "chimney", "role": "accent", "shape": { "type": "rect", "x": 520, "y": 240, "w": 48, "h": 100 } },
+    { "id": "roof", "role": "accent", "shape": { "type": "polygon", "points": [
+      { "x": 160, "y": 400 }, { "x": 400, "y": 180 }, { "x": 640, "y": 400 }
+    ] } },
+    { "id": "body", "role": "body", "shape": { "type": "rect", "x": 200, "y": 380, "w": 400, "h": 280 } },
+    { "id": "door", "role": "soft", "shape": { "type": "rect", "x": 360, "y": 520, "w": 80, "h": 140 } },
+    { "id": "window-l", "role": "eye", "shape": { "type": "ellipse", "cx": 280, "cy": 470, "rx": 45, "ry": 45 } },
+    { "id": "window-r", "role": "eye", "shape": { "type": "ellipse", "cx": 520, "cy": 470, "rx": 45, "ry": 45 } },
+    { "id": "smoke-1", "role": "whisker", "width": 7, "segments": [
+      { "c": "M", "x": 544, "y": 210 }, { "c": "Q", "cx": 566, "cy": 170, "x": 544, "y": 130 }
+    ] },
+    { "id": "smoke-2", "role": "whisker", "width": 5, "segments": [
+      { "c": "M", "x": 570, "y": 180 }, { "c": "Q", "cx": 590, "cy": 150, "x": 576, "y": 115 }
+    ] }
+  ]
+}
