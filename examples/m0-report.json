@@ -1,0 +1,107 @@
+{
+  "runAt": "M0-verify",
+  "rendererBackends": {
+    "svg": "resvg-js",
+    "canvas": "@napi-rs/canvas"
+  },
+  "gates": [
+    {
+      "id": "urn:art:radialpetals-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "stride": 4,
+          "maxDelta": 24,
+          "samples": 40000,
+          "mismatched": 55,
+          "mismatch_rate": 0.001375,
+          "max_distance_seen": 64.23,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "urn:art:radialpetals-2026",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "stride": 4,
+          "maxDelta": 24,
+          "samples": 40000,
+          "mismatched": 17,
+          "mismatch_rate": 0.000425,
+          "max_distance_seen": 47.78,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "urn:art:radialpetals-7",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "stride": 4,
+          "maxDelta": 24,
+          "samples": 40000,
+          "mismatched": 23,
+          "mismatch_rate": 0.000575,
+          "max_distance_seen": 45.3,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "urn:art:radialpetals-9999",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "stride": 4,
+          "maxDelta": 24,
+          "samples": 40000,
+          "mismatched": 34,
+          "mismatch_rate": 0.00085,
+          "max_distance_seen": 46.24,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    }
+  ],
+  "allPass": true,
+  "summary": "M0 验收通过：同包双次渲染逐字节一致，跨渲染器采样误差 < 1%"
+}
