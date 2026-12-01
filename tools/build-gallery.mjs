@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 mkdirSync(DIST, { recursive: true });
 
-/** 画廊展品：三算法 × 4，覆盖不同 seed / 参数 / 调色板（确定性生成）。 */
+/** 画廊展品：五算法 × 4，覆盖不同 seed / 参数 / 调色板（确定性生成）。 */
 function curatedPackages() {
   const specs = [
     { algorithm: "radial-petals", seed: 42, params: { symmetry: 8, layers: 5, palette: "dorian" } },
@@ -32,6 +32,14 @@ function curatedPackages() {
     { algorithm: "packed-circles", seed: 2718, params: { minR: 4, maxR: 32, attempts: 2500, palette: "dorian" } },
     { algorithm: "packed-circles", seed: 1618, params: { minR: 2, maxR: 14, attempts: 4000, palette: "dorian" } },
     { algorithm: "packed-circles", seed: 7, params: { minR: 5, maxR: 40, attempts: 1500, palette: "nocturne" } },
+    { algorithm: "mosaic-tiles", seed: 42, params: {} },
+    { algorithm: "mosaic-tiles", seed: 777, params: { cols: 28, rows: 28, skipRate: 0.08, accentRate: 0.12, palette: "dorian" } },
+    { algorithm: "mosaic-tiles", seed: 500, params: { cols: 12, rows: 12, skipRate: 0.2, palette: "nocturne" } },
+    { algorithm: "mosaic-tiles", seed: 8888, params: { cols: 32, rows: 20, skipRate: 0.1, palette: "dorian" } },
+    { algorithm: "wave-lines", seed: 42, params: {} },
+    { algorithm: "wave-lines", seed: 2026, params: { rows: 40, waves: 5, amplitude: 22, thickness: 5, palette: "nocturne" } },
+    { algorithm: "wave-lines", seed: 314, params: { rows: 14, waves: 2, amplitude: 34, thickness: 6, palette: "dorian" } },
+    { algorithm: "wave-lines", seed: 99, params: { rows: 28, waves: 4, amplitude: 12, thickness: 2, palette: "nocturne" } },
   ];
   return specs.map((spec) =>
     buildPackage({ ...spec, render: { target: "svg", width: 800, height: 800 } })

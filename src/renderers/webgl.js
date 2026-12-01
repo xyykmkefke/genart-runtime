@@ -1,12 +1,17 @@
 /**
  * 渲染器 WebGL —— 消费同一份 IR（与 svg.js / canvas.js 同契约）。
  *
- * 实现要点（M2）：
+ * 实现要点（M2/M4）：
  * - 上下文跨环境：浏览器用原生 WebGL（canvas.getContext），Node 用 headless-gl（动态 import）；
  * - 几何全部三角化后走 TRIANGLES：圆 = 三角扇（64 段）；多边形/闭合 path = 耳切三角化；
- *   描边 = 段四边形 + 关节小圆扇（8 段，覆盖 round join 与 round cap，近似渲染）；
+ *   描边 = 段四边形 + 关节小圆扇（8 段，近似渲染）；
+ * - **元素级 alpha 语义（M4 修正）**：描边三角化内部自重叠（关节扇叠四边形、弯折内侧重叠），
+ *   直接 SRC_ALPHA 混合会把同一元素的同一像素涂多次（粗描边中心线 alpha 被平方），
+ *   与 SVG/Canvas 的元素级原子合成语义不一致。改用模板两遍法：先关颜色写描边几何
+ *   的覆盖掩码到模板缓冲，再用全屏四边形按掩码单次 alpha 合成；
+ * - **linecap 语义（M4 补齐）**：butt 平头（默认）、round 圆帽、square 方帽（延伸半宽）；
  * - 透明度 = SRC_ALPHA/ONE_MINUS_SRC_ALPHA 混合（与 Canvas globalAlpha 同语义）；
- * - 按立项方案风险表，WebGL 是"近似渲染"：MSAA 在 headless 环境不可靠，边缘 AA 与
+ * - 按立项方案风险表，WebGL 是“近似渲染”：MSAA 在 headless 环境不可靠，边缘 AA 与
  *   SVG/Canvas 天然不同，门禁对 WebGL 放宽阈值并在报告中标注 approximate。
  * - readPixels 行序自底向上，输出前垂直翻转回图像惯例（行 0 = 顶部）。
  */
@@ -21,7 +26,7 @@ export async function createGLContext(width, height) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+    const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true, stencil: true });
     if (!gl) throw new Error("浏览器不支持 WebGL");
     return { gl, width, height, canvas };
   }
@@ -29,6 +34,7 @@ export async function createGLContext(width, height) {
   const gl = createGL(width, height, {
     antialias: true,
     preserveDrawingBuffer: true,
+    stencil: true,
   });
   return { gl, width, height };
 }
@@ -165,9 +171,10 @@ function pathToPolyline(segments, qSegs = 12) {
 
 /**
  * 把 stroke 折线转换为三角顶点（段四边形 + 关节圆扇）。
- * 圆扇 8 段：半径 ≤ ~1.1px 时与真圆的最大偏差 ~0.09px，在门禁容差内。
+ * - 关节一律画圆扇（round join 近似，8 段）；
+ * - linecap：butt 端点无扇；round 端点加扇；square 端点沿切向延伸半宽后平头。
  */
-function strokeToTris(pts, strokeWidth) {
+function strokeToTris(pts, strokeWidth, linecap = "butt") {
   const tris = [];
   const half = strokeWidth / 2;
   if (pts.length < 2) return tris;
@@ -178,9 +185,20 @@ function strokeToTris(pts, strokeWidth) {
       tris.push({ x: cx, y: cy }, { x: cx + half * Math.cos(a0), y: cy + half * Math.sin(a0) }, { x: cx + half * Math.cos(a1), y: cy + half * Math.sin(a1) });
     }
   };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p = pts[i];
-    const q = pts[i + 1];
+  // square 帽：首尾沿切向延伸半宽（延伸端为平头）
+  let work = pts;
+  if (linecap === "square") {
+    const ext = (p, q) => {
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const len = Math.hypot(dx, dy) || 1;
+      return { x: p.x - (dx / len) * half, y: p.y - (dy / len) * half };
+    };
+    work = [ext(pts[0], pts[1]), ...pts, ext(pts[pts.length - 1], pts[pts.length - 2])];
+  }
+  for (let i = 0; i < work.length - 1; i++) {
+    const p = work[i];
+    const q = work[i + 1];
     const dx = q.x - p.x;
     const dy = q.y - p.y;
     const len = Math.hypot(dx, dy);
@@ -190,8 +208,11 @@ function strokeToTris(pts, strokeWidth) {
     tris.push({ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }, { x: q.x - nx, y: q.y - ny });
     tris.push({ x: p.x + nx, y: p.y + ny }, { x: q.x - nx, y: q.y - ny }, { x: q.x + nx, y: q.y + ny });
   }
-  // 关节圆（round join）+ 端点圆（round cap）
-  for (const p of pts) addFan(p.x, p.y);
+  // 关节圆（round join）+ 端点圆帽（仅 round cap）
+  for (let i = 0; i < work.length; i++) {
+    if ((i === 0 || i === work.length - 1) && linecap !== "round") continue;
+    addFan(work[i].x, work[i].y);
+  }
   return tris;
 }
 
@@ -238,8 +259,32 @@ export function renderWebGL(ir, ctx, render) {
   gl.viewport(0, 0, fbW, fbH);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.clearColor(0, 0, 0, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.clearStencil(0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+
+  /** 上传三角顶点并绘制（color [r,g,b] 0-1，alpha 0-1）。 */
+  const drawTris = (tris, color, alpha) => {
+    const verts = new Float32Array(tris.length * 6);
+    for (let i = 0; i < tris.length; i++) {
+      const [nx, ny] = toNDC(tris[i].x, tris[i].y, irW, irH);
+      verts[i * 6] = nx;
+      verts[i * 6 + 1] = ny;
+      verts[i * 6 + 2] = color[0];
+      verts[i * 6 + 3] = color[1];
+      verts[i * 6 + 4] = color[2];
+      verts[i * 6 + 5] = alpha;
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(aCol, 4, gl.FLOAT, false, 24, 8);
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length);
+  };
+
+  // 全屏四边形（IR 坐标，drawTris 内部统一走 toNDC），供模板掩码后单次 alpha 合成用
+  const FULLSCREEN_QUAD = [
+    { x: 0, y: 0 }, { x: irW, y: 0 }, { x: irW, y: irH },
+    { x: 0, y: 0 }, { x: irW, y: irH }, { x: 0, y: irH },
+  ];
 
   for (const inst of ir) {
     let tris = [];
@@ -256,27 +301,31 @@ export function renderWebGL(ir, ctx, render) {
     } else if (inst.op === "path" && inst.fill !== undefined) {
       tris = triangulate(pathToPolyline(inst.segments));
     } else if (inst.op === "path" && inst.stroke !== undefined) {
-      tris = strokeToTris(pathToPolyline(inst.segments), inst.stroke_width);
+      tris = strokeToTris(pathToPolyline(inst.segments), inst.stroke_width, inst.linecap);
     } else if (inst.op === "circle" && inst.stroke !== undefined) {
       // 描边圆：环带近似（外半径 r+w/2，内半径 r-w/2）
       tris = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
     }
     if (tris.length === 0) continue;
 
-    const verts = new Float32Array(tris.length * 6);
-    for (let i = 0; i < tris.length; i++) {
-      const [nx, ny] = toNDC(tris[i].x, tris[i].y, irW, irH);
-      verts[i * 6] = nx;
-      verts[i * 6 + 1] = ny;
-      verts[i * 6 + 2] = color[0];
-      verts[i * 6 + 3] = color[1];
-      verts[i * 6 + 4] = color[2];
-      verts[i * 6 + 5] = alpha;
+    if (inst.op === "path" && inst.stroke !== undefined) {
+      // 描边元素：三角化几何自重叠（关节扇叠四边形、弯折内侧重叠），
+      // 直接混合会重复涂 alpha。两遍法：① 关颜色写覆盖掩码；② 全屏四边形单次合成。
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      gl.colorMask(false, false, false, false);
+      drawTris(tris, color, 1.0);
+      gl.colorMask(true, true, true, true);
+      gl.stencilFunc(gl.EQUAL, 1, 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      drawTris(FULLSCREEN_QUAD, color, alpha);
+      gl.disable(gl.STENCIL_TEST);
+      gl.clear(gl.STENCIL_BUFFER_BIT);
+    } else {
+      // 非描边元素：三角化本身不自重叠（耳切/扇形/环带），直接混合即元素级语义
+      drawTris(tris, color, alpha);
     }
-    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 24, 0);
-    gl.vertexAttribPointer(aCol, 4, gl.FLOAT, false, 24, 8);
-    gl.drawArrays(gl.TRIANGLES, 0, tris.length);
   }
 
   // 读回并垂直翻转（GL 行 0 = 底 → 图像行 0 = 顶）
