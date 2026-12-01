@@ -1,0 +1,1 @@
+{"algorithm":{"id":"packed-circles","version":"1.0.0"},"fingerprint":"sha256:b450fffc3881234c0a35bba8b7ca6161a52f6373b95fe30608a61b8e56c11a62","format":"genart/1","id":"urn:art:packedcircles-42","params":{"attempts":3000,"maxR":20,"minR":3,"palette":"nocturne"},"render":{"height":800,"target":"svg","width":800},"seed":42}

@@ -1,0 +1,1 @@
+{"algorithm":{"id":"flow-field","version":"1.0.0"},"fingerprint":"sha256:f90eea96ec6c2981a7cd5b1c0c347129577f3c56e7f037c5d7d04cebb83b2513","format":"genart/1","id":"urn:art:flowfield-42","params":{"curves":800,"palette":"dorian","stepLen":3,"steps":48},"render":{"height":800,"target":"svg","width":800},"seed":42}

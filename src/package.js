@@ -5,7 +5,7 @@
  * 规范化 = 键按字典序排序的紧凑 JSON（无空格），杜绝键序差异导致指纹漂移。
  */
 import { createHash } from "node:crypto";
-import { ALGORITHM, validateParams } from "./algorithms/radial-petals.js";
+import { getAlgorithm } from "./algorithms/index.js";
 
 export const FORMAT = "genart/1";
 
@@ -35,9 +35,9 @@ export function fingerprintOf({ seed, algorithm, params, render }) {
 
 /**
  * 从原始字段构建完整作品包。
- * @param {object} opts { seed, params, render: {target,width,height} }
+ * @param {object} opts { seed, algorithm? (id，默认 radial-petals), params, render: {target,width,height} }
  */
-export function buildPackage({ seed, params, render }) {
+export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", params, render }) {
   if (!Number.isInteger(seed) || seed < 0) {
     throw new Error(`seed 必须是非负整数，收到 ${JSON.stringify(seed)}`);
   }
@@ -47,12 +47,13 @@ export function buildPackage({ seed, params, render }) {
   if (!Number.isInteger(render.width) || !Number.isInteger(render.height) || render.width <= 0 || render.height <= 0) {
     throw new Error(`render 尺寸必须是正整数`);
   }
-  const cleanParams = validateParams(params ?? {});
+  const algo = getAlgorithm(algorithmId);
+  const cleanParams = algo.validateParams(params ?? {});
   const pack = {
     format: FORMAT,
-    id: `urn:art:${ALGORITHM.id.replace(/[^a-z0-9]/g, "")}-${seed}`,
+    id: `urn:art:${algo.ALGORITHM.id.replace(/[^a-z0-9]/g, "")}-${seed}`,
     seed,
-    algorithm: { ...ALGORITHM },
+    algorithm: { ...algo.ALGORITHM },
     params: cleanParams,
     render: { target: render.target, width: render.width, height: render.height },
   };

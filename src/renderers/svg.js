@@ -9,9 +9,18 @@ function f(v) {
   return s.replace(/\.?0+$/, "");
 }
 
-function fillAttrs(inst) {
-  let s = `fill="${inst.fill}"`;
-  if (inst.opacity !== undefined) s += ` fill-opacity="${inst.opacity}"`;
+function paintAttrs(inst) {
+  let s = "";
+  // 关键：SVG 的 fill 默认值是黑色。stroke-only 指令必须显式 fill="none"，
+  // 否则 resvg 等严格 SVG 渲染器会把开放路径闭合成区域做黑色填充（Canvas 无此默认，
+  // 两渲染器结果必然分叉）。实测教训：深色背景下该错误肉眼不可见，只有像素比对能撕出来。
+  s += ` fill="${inst.fill ?? "none"}"`;
+  if (inst.stroke !== undefined) {
+    s += ` stroke="${inst.stroke}" stroke-width="${f(inst.stroke_width)}"`;
+    if (inst.linecap !== undefined) s += ` stroke-linecap="${inst.linecap}"`;
+    if (inst.linejoin !== undefined) s += ` stroke-linejoin="${inst.linejoin}"`;
+  }
+  if (inst.opacity !== undefined) s += ` opacity="${inst.opacity}"`;
   return s;
 }
 
@@ -21,11 +30,11 @@ export function renderSVG(ir, { width, height }) {
   for (const inst of ir) {
     if (inst.op === "circle") {
       parts.push(
-        `<circle cx="${f(inst.cx)}" cy="${f(inst.cy)}" r="${f(inst.r)}" ${fillAttrs(inst)}/>`
+        `<circle cx="${f(inst.cx)}" cy="${f(inst.cy)}" r="${f(inst.r)}"${paintAttrs(inst)}/>`
       );
     } else if (inst.op === "polygon") {
       const pts = inst.points.map((p) => `${f(p.x)},${f(p.y)}`).join(" ");
-      parts.push(`<polygon points="${pts}" ${fillAttrs(inst)}/>`);
+      parts.push(`<polygon points="${pts}"${paintAttrs(inst)}/>`);
     } else if (inst.op === "path") {
       const d = inst.segments
         .map((s) => {
@@ -35,7 +44,7 @@ export function renderSVG(ir, { width, height }) {
           throw new Error(`未知 segment ${s.c}`);
         })
         .join(" ") + (inst.closed ? " Z" : "");
-      parts.push(`<path d="${d}" ${fillAttrs(inst)}/>`);
+      parts.push(`<path d="${d}"${paintAttrs(inst)}/>`);
     } else {
       throw new Error(`SVG 渲染器不支持的 op: ${inst.op}`);
     }

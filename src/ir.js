@@ -6,12 +6,18 @@
  * - 渲染器后端（SVG / Canvas / 未来 WebGL）各自消费同一份 IR 出图；
  * - IR 指令必须是纯数据（可 JSON 序列化），不含任何渲染器 API 调用。
  *
- * M0 支持的指令（极简集，够 radial-petals 用）：
- *   { op: "circle",   cx, cy, r,  fill }
- *   { op: "polygon",  points: [{x,y}...], fill, opacity? }
- *   { op: "path",     segments: [{c:"M",x,y},{c:"L",x,y},{c:"Q",cx,cy,x,y}...], fill, opacity?, closed? }
+ * M0 支持的指令（极简集）：
+ *   { op: "circle",   cx, cy, r,  fill?/stroke?+stroke_width?, opacity? }
+ *   { op: "polygon",  points: [{x,y}...], fill?/stroke?+stroke_width?, opacity? }
+ *   { op: "path",     segments: [{c:"M",x,y},{c:"L",x,y},{c:"Q",cx,cy,x,y}...], fill?/stroke?+stroke_width?, opacity?, closed? }
  *
- * 颜色一律用 "#rrggbb" 十六进制，禁止 rgba/命名色（保证两渲染器解析一致）。
+ * 上色规则（ir/1 扩展，向后兼容）：
+ * - fill 与 stroke 至少其一；stroke 必须带正数 stroke_width；
+ * - 可选 linecap（butt/round/square，默认 butt）与 linejoin（miter/round/bevel，默认 miter）；
+ *   仅对 stroke 生效。尖角折线必须用 round——miter 尖峰的截断在两渲染器间不一致（实测教训）；
+ * - 颜色一律 "#rrggbb" 十六进制，禁止 rgba/命名色（保证两渲染器解析一致）；
+ * - opacity 是元素级语义（对应 SVG opacity 属性 / Canvas ctx.globalAlpha），
+ *   同时作用于 fill 与 stroke。
  */
 
 export const IR_VERSION = "ir/1";
@@ -21,6 +27,25 @@ const HEX_RE = /^#[0-9a-f]{6}$/;
 function assertHexColor(color, where) {
   if (typeof color !== "string" || !HEX_RE.test(color)) {
     throw new Error(`IR 校验失败（${where}）: 颜色必须是 "#rrggbb"，收到 ${JSON.stringify(color)}`);
+  }
+}
+
+/** fill/stroke 校验：至少其一；stroke 必须带 stroke_width。 */
+function assertPaint(inst, where) {
+  if (inst.fill === undefined && inst.stroke === undefined) {
+    throw new Error(`${where}: fill 与 stroke 至少其一`);
+  }
+  if (inst.fill !== undefined) assertHexColor(inst.fill, where);
+  if (inst.stroke !== undefined) {
+    assertHexColor(inst.stroke, where);
+    assertFiniteNumber(inst.stroke_width, "stroke_width", where);
+    if (inst.stroke_width <= 0) throw new Error(`${where}: stroke_width 必须为正`);
+    if (inst.linecap !== undefined && !["butt", "round", "square"].includes(inst.linecap)) {
+      throw new Error(`${where}: linecap 必须是 butt/round/square，收到 ${JSON.stringify(inst.linecap)}`);
+    }
+    if (inst.linejoin !== undefined && !["miter", "round", "bevel"].includes(inst.linejoin)) {
+      throw new Error(`${where}: linejoin 必须是 miter/round/bevel，收到 ${JSON.stringify(inst.linejoin)}`);
+    }
   }
 }
 
@@ -51,7 +76,7 @@ export function validateIR(ir, { width, height }) {
       assertFiniteNumber(inst.cy, "cy", where);
       assertFiniteNumber(inst.r, "r", where);
       if (inst.r < 0) throw new Error(`${where}: r 不能为负`);
-      assertHexColor(inst.fill, where);
+      assertPaint(inst, where);
       if (inst.opacity !== undefined) clamp01(inst.opacity, "opacity", where);
     } else if (inst.op === "polygon") {
       if (!Array.isArray(inst.points) || inst.points.length < 3) {
@@ -61,7 +86,7 @@ export function validateIR(ir, { width, height }) {
         assertFiniteNumber(p.x, "x", where);
         assertFiniteNumber(p.y, "y", where);
       }
-      assertHexColor(inst.fill, where);
+      assertPaint(inst, where);
       if (inst.opacity !== undefined) clamp01(inst.opacity, "opacity", where);
     } else if (inst.op === "path") {
       if (!Array.isArray(inst.segments) || inst.segments.length < 2) {
@@ -80,7 +105,7 @@ export function validateIR(ir, { width, height }) {
           throw new Error(`${where}: 不支持的 segment 类型 ${seg.c}`);
         }
       }
-      assertHexColor(inst.fill, where);
+      assertPaint(inst, where);
       if (inst.opacity !== undefined) clamp01(inst.opacity, "opacity", where);
     } else {
       throw new Error(`${where}: 未知的 op "${inst.op}"`);

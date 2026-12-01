@@ -11,12 +11,11 @@ export function renderCanvas(ir, ctx, { width, height }) {
   for (const inst of ir) {
     ctx.save();
     ctx.globalAlpha = inst.opacity === undefined ? 1 : inst.opacity;
-    ctx.fillStyle = inst.fill;
     if (inst.op === "circle") {
       ctx.beginPath();
       ctx.arc(inst.cx, inst.cy, inst.r, 0, Math.PI * 2);
       ctx.closePath();
-      ctx.fill();
+      applyPaint(ctx, inst);
     } else if (inst.op === "polygon") {
       ctx.beginPath();
       ctx.moveTo(inst.points[0].x, inst.points[0].y);
@@ -24,7 +23,7 @@ export function renderCanvas(ir, ctx, { width, height }) {
         ctx.lineTo(inst.points[i].x, inst.points[i].y);
       }
       ctx.closePath();
-      ctx.fill();
+      applyPaint(ctx, inst);
     } else if (inst.op === "path") {
       ctx.beginPath();
       for (const s of inst.segments) {
@@ -34,10 +33,25 @@ export function renderCanvas(ir, ctx, { width, height }) {
         else throw new Error(`Canvas 渲染器不支持的 segment: ${s.c}`);
       }
       if (inst.closed) ctx.closePath();
-      ctx.fill();
+      applyPaint(ctx, inst);
     } else {
       throw new Error(`Canvas 渲染器不支持的 op: ${inst.op}`);
     }
     ctx.restore();
+  }
+}
+
+/** fill/stroke 双模式上色（与 SVG paintAttrs 同语义）。 */
+function applyPaint(ctx, inst) {
+  if (inst.fill !== undefined) {
+    ctx.fillStyle = inst.fill;
+    ctx.fill();
+  }
+  if (inst.stroke !== undefined) {
+    ctx.strokeStyle = inst.stroke;
+    ctx.lineWidth = inst.stroke_width;
+    ctx.lineCap = inst.linecap ?? "butt";
+    ctx.lineJoin = inst.linejoin ?? "miter";
+    ctx.stroke();
   }
 }
