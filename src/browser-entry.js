@@ -101,6 +101,7 @@ if (typeof window !== "undefined") {
     exportPNG,
     exportArtJSON,
     verifyPackFingerprint,
+    buildPackage,
   };
 }
 
