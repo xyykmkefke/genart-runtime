@@ -12,6 +12,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # headless-gl（npm 门禁的 webgl 渲染器）需要 X 环境：装 mesa 软渲染 + xvfb
+      - name: Install GL deps
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dri libglu1-mesa xvfb
       - run: npm install
-      - run: npm test
-      - run: npm run verify
+      - name: Run tests
+        run: xvfb-run -a npm test
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+      - name: Run gates (verify)
+        run: xvfb-run -a npm run verify
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
