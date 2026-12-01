@@ -13,8 +13,9 @@ jobs:
         with:
           node-version: 22
       # headless-gl（npm 门禁的 webgl 渲染器）需要 X 环境：装 mesa 软渲染 + xvfb
+      # 另装编译头文件兜底：prebuild-install 偶发下载失败时回退 node-gyp 编译，无头文件必挂
       - name: Install GL deps
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dri libglu1-mesa xvfb
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dri libglu1-mesa xvfb libgl1-mesa-dev libx11-dev pkg-config
       - run: npm install
       - name: Run tests
         run: xvfb-run -a npm test
