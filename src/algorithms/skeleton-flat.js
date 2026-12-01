@@ -152,7 +152,20 @@ export function generate(spec, render) {
         ir.push({ op: "polygon", points: pts, fill, ...(opacity !== undefined ? { opacity } : {}) });
       } else if (sh.type === "polygon") {
         ir.push({ op: "polygon", points: sh.points.map((p) => ({ x: X(p.x), y: Y(p.y) })), fill, ...(opacity !== undefined ? { opacity } : {}) });
-      } else {
+      } else if (sh.type === "rect") {
+        // P3a：轴对齐矩形 → 4 点 polygon（确定性角序：左上→右上→右下→左下）
+        ir.push({
+          op: "polygon",
+          points: [
+            { x: X(sh.x), y: Y(sh.y) },
+            { x: X(sh.x + sh.w), y: Y(sh.y) },
+            { x: X(sh.x + sh.w), y: Y(sh.y + sh.h) },
+            { x: X(sh.x), y: Y(sh.y + sh.h) },
+          ],
+          fill,
+          ...(opacity !== undefined ? { opacity } : {}),
+        });
+      } else if (sh.type === "path") {
         ir.push({
           op: "path",
           segments: sh.segments.map((seg) =>

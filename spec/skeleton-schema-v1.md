@@ -5,7 +5,7 @@
 
 ## 设计原则
 
-- **宁窄勿宽**（v1）：只支持单主体构图；形状只有 ellipse / polygon / path（M/L/Q）三种
+- **宁窄勿宽**（v1）：只支持单主体构图；形状 ellipse / rect / polygon / path（M/L/Q）四种（P3a 起 rect 为轴对齐矩形）
 - **风格槽位而非解剖学名称**：`role` 决定颜色怎么分配（雪人的扣子可用 pupil 槽）
 - **未知字段一律拒绝**：与 genart/1 的 `additionalProperties: false` 同哲学
 - **坐标必须在骨架画布内**：算法等比缩放 + 居中映射到 render，G6 复核
@@ -27,6 +27,7 @@
 
 - `parts` **有序**（层叠顺序 = 绘制顺序），1..200 个，`id` 唯一（1..40 字符）
 - **fill 部件**（提供 `shape`）：`ellipse`（rx=ry 走 circle，否则 48 边形逼近）/
+  `rect`（P3a：轴对齐矩形，渲染层映射为 4 点 polygon）/
   `polygon`（≥3 点）/ `path`（≥2 段，闭合隐含）
 - **stroke 部件**（提供 `segments` + `width` 1..80）：开放线；`linecap` 可选（默认 round）
 - segment 仅 `M`/`L`/`Q`（与 IR 同词汇）
