@@ -1,7 +1,7 @@
 {
   "name": "genart-runtime",
   "version": "0.1.0",
-  "description": "M0 原型：可携带的生成艺术作品包 + 本地运行时（确定性 PRNG / IR 中间表示 / SVG 与 Canvas 双渲染器 / 采样误差门禁）",
+  "description": "生成艺术运行时：可携带作品包(genart/1) + IR 中间表示 + SVG/Canvas/WebGL 三渲染器 + G1-G7 质量门禁",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -15,6 +15,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.65",
     "@resvg/resvg-js": "^2.6.2",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "gl": "^8.1.6"
   }
 }

@@ -1,9 +1,9 @@
 /**
- * M0 验收总控：作品包 → IR → 双渲染器 → 光栅化 → 门禁 → 报告 + 示例产物。
+ * M2 验收总控：作品包 → IR → 三渲染器 → 光栅化 → G1-G7 门禁 → 报告 + 示例产物。
  *
  * 运行：node tools/verify.mjs
  * 产出：
- *   - examples/<id>.svg / <id>.canvas.png / <id>.svg.png
+ *   - examples/hero-<algo>.svg / .svg.png / .canvas.png / .webgl.png / .art.json
  *   - examples/m0-report.json（结构化结果，统计读这份，不数日志行）
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -12,12 +12,20 @@ import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { createCanvas } from "@napi-rs/canvas";
 
-import { buildPackage, verifyPackage, canonicalJSON } from "../src/package.js";
+import { buildPackage, verifyPackage, canonicalJSON, fingerprintOf } from "../src/package.js";
 import { getAlgorithm } from "../src/algorithms/index.js";
 import { validateIR } from "../src/ir.js";
 import { renderSVG } from "../src/renderers/svg.js";
 import { renderCanvas } from "../src/renderers/canvas.js";
-import { exactCompare, sampleCompare, boxBlurRGBA } from "../src/gates.js";
+import { createGLContext, renderWebGL, downsample2x } from "../src/renderers/webgl.js";
+import {
+  exactCompare,
+  sampleCompare,
+  boxBlurRGBA,
+  checkContrast,
+  checkBounds,
+  checkVersionCompat,
+} from "../src/gates.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "examples");
@@ -72,10 +80,15 @@ function sampleSpecs() {
 }
 
 const report = {
-  runAt: "M1-verify",
-  rendererBackends: { svg: "resvg-js", canvas: "@napi-rs/canvas" },
+  runAt: "M2-verify",
+  rendererBackends: { svg: "resvg-js", canvas: "@napi-rs/canvas", webgl: "headless-gl (gl)" },
   gates: [],
+  badWorks: [],
 };
+
+/** WebGL 是近似渲染（方案风险表）：阈值放宽到 2%，比对 blur 半径 4（SVG/Canvas 用 2）并在报告标注。 */
+const WEBGL_THRESHOLD_RATE = 0.02;
+const WEBGL_BLUR_RADIUS = 4;
 
 let allPass = true;
 
@@ -93,7 +106,7 @@ for (const spec of sampleSpecs()) {
   if (!g2.ok) allPass = false;
 
   // G3 复现一致：同渲染器两次渲染必须逐字节相同
-  const svgA = packToSVG(pack).svg;
+  const { svg: svgA, ir } = packToSVG(pack);
   const svgB = packToSVG(pack).svg;
   const svgTwice = exactCompare(Buffer.from(svgA), Buffer.from(svgB));
   const pixA = packToPixels(pack);
@@ -136,12 +149,61 @@ for (const spec of sampleSpecs()) {
   };
   if (cmp.rate >= 0.01) allPass = false;
 
-  // 每个算法落盘第一份三件套（hero-<algo>.*），供肉眼核验
+  // G4-WebGL：SVG/WebGL、Canvas/WebGL 跨渲染比对（近似渲染，阈值放宽 + 标注）
+  // headless-gl 无可靠 MSAA → 2× 分辨率上下文渲染同一 IR 后块平均降采样（软件模拟 MSAA）
+  const SS = 2;
+  const glCtx = await createGLContext(pack.render.width * SS, pack.render.height * SS);
+  const webglHi = renderWebGL(ir, glCtx, pack.render);
+  const webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
+  const blur = (pix) => boxBlurRGBA(pix, pack.render.width, pack.render.height, WEBGL_BLUR_RADIUS);
+  const cmpGlSvg = sampleCompare(blur(svgPix), blur(webglPix), {
+    width: pack.render.width,
+    height: pack.render.height,
+    stride: 4,
+    maxDelta: 24,
+  });
+  const cmpGlCanvas = sampleCompare(blur(pixA), blur(webglPix), {
+    width: pack.render.width,
+    height: pack.render.height,
+    stride: 4,
+    maxDelta: 24,
+  });
+  entry.gates.G4_webgl = {
+    approximate: true,
+    note: "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+    supersample: SS,
+    blur_radius: WEBGL_BLUR_RADIUS,
+    svg_vs_webgl_rate: Number(cmpGlSvg.rate.toFixed(6)),
+    canvas_vs_webgl_rate: Number(cmpGlCanvas.rate.toFixed(6)),
+    samples: cmpGlSvg.samples,
+    threshold_rate: WEBGL_THRESHOLD_RATE,
+    ok: cmpGlSvg.rate < WEBGL_THRESHOLD_RATE && cmpGlCanvas.rate < WEBGL_THRESHOLD_RATE,
+  };
+  if (!entry.gates.G4_webgl.ok) allPass = false;
+
+  // G5 配色对比度（双层门禁：地板 1.2 + 结构覆盖 ≥60% 元素达 WCAG 3.0）
+  const g5 = checkContrast(ir);
+  entry.gates.G5_contrast = g5;
+  if (!g5.ok) allPass = false;
+
+  // G6 不越界（含描边半宽与圆帽外延）
+  const g6 = checkBounds(ir, { width: pack.render.width, height: pack.render.height });
+  entry.gates.G6_bounds = g6;
+  if (!g6.ok) allPass = false;
+
+  // G7 版本兼容（运行时声明 = 注册表当前版本）
+  const runtimeVersion = getAlgorithm(pack.algorithm.id).ALGORITHM.version;
+  const g7 = checkVersionCompat(pack, runtimeVersion);
+  entry.gates.G7_version = g7;
+  if (!g7.ok) allPass = false;
+
+  // 每个算法落盘第一份产物（hero-<algo>.*），供肉眼核验
   const seenAlgos = new Set((report.gates || []).map((g) => g.algorithm));
   if (!seenAlgos.has(spec.algorithm)) {
     writeFileSync(join(OUT, `hero-${spec.algorithm}.svg`), svgA);
     writeFileSync(join(OUT, `hero-${spec.algorithm}.canvas.png`), Buffer.from(await canvasToPng(pixA, pack.render)));
     writeFileSync(join(OUT, `hero-${spec.algorithm}.svg.png`), Buffer.from(svgToPng(svgA, pack.render)));
+    writeFileSync(join(OUT, `hero-${spec.algorithm}.webgl.png`), Buffer.from(await canvasToPng(webglPix, pack.render)));
     writeFileSync(join(OUT, `hero-${spec.algorithm}.art.json`), canonicalJSON(pack));
   }
 
@@ -162,20 +224,63 @@ async function canvasToPng(pixels, render) {
   return canvas.encode("png");
 }
 
+// —— 故意构造的坏作品：门禁必须把它们筛掉（M2 验收标准） ——
+
+// 坏作品 1：前景色 = 背景色（隐身画）→ G5 必须拒绝
+{
+  const badIr = [
+    { op: "polygon", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }], fill: "#101418" },
+    { op: "circle", cx: 50, cy: 50, r: 20, fill: "#101418" },
+  ];
+  const g5 = checkContrast(badIr);
+  report.badWorks.push({ name: "隐身画（前景=背景）", gate: "G5", caught: !g5.ok, detail: { minRatio: g5.minRatio, worstColor: g5.worstColor } });
+  if (g5.ok) allPass = false;
+}
+
+// 坏作品 2：圆超出画布 → G6 必须拒绝
+{
+  const badIr = [
+    { op: "polygon", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }], fill: "#101418" },
+    { op: "circle", cx: 95, cy: 50, r: 20, fill: "#5aa9e6" },
+  ];
+  const g6 = checkBounds(badIr, { width: 100, height: 100 });
+  report.badWorks.push({ name: "越界圆（r=20 圆心 x=95 超右界）", gate: "G6", caught: !g6.ok, detail: { violations: g6.violations } });
+  if (g6.ok) allPass = false;
+}
+
+// 坏作品 3：算法主版本超前（运行时 1.x，包声称 2.0.0）→ G7 必须拒绝
+{
+  const good = buildPackage({ algorithm: "radial-petals", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 } });
+  const tampered = { ...good, algorithm: { ...good.algorithm, version: "2.0.0" } };
+  tampered.fingerprint = fingerprintOf(tampered); // G2 合法，专测 G7 语义
+  const g7 = checkVersionCompat(tampered, "1.0.0");
+  report.badWorks.push({ name: "超前版本（包 2.0.0 vs 运行时 1.0.0）", gate: "G7", caught: !g7.ok, detail: { reason: g7.reason } });
+  if (g7.ok) allPass = false;
+}
+
 report.allPass = allPass;
 report.summary = allPass
-  ? "验收通过：同包双次渲染逐字节一致，跨渲染器采样误差 < 1%"
-  : "验收未通过：详见 gates 细节";
+  ? "验收通过：三渲染器门禁全绿 + 全部门禁正常筛掉坏作品"
+  : "验收未通过：详见 gates / badWorks 细节";
 writeFileSync(join(OUT, "m0-report.json"), JSON.stringify(report, null, 2));
 
 // 摘要打印（人类可读；机器读 m0-report.json）
 for (const g of report.gates) {
   const g4 = g.gates.G4_cross_renderer;
+  const g4w = g.gates.G4_webgl;
+  const g5 = g.gates.G5_contrast;
   console.log(
     `${g.id}  G2=${g.gates.G2_fingerprint.ok ? "PASS" : "FAIL"}  ` +
       `G3(svg/canvas)=${g.gates.G3_reproducible.svg_identical}/${g.gates.G3_reproducible.canvas_identical}  ` +
-      `G4 误差率=${(g4.mismatch_rate * 100).toFixed(3)}% (严格 ${(g4.strict_rate * 100).toFixed(1)}%) (${g4.mismatched}/${g4.samples}) 最大距离=${g4.max_distance_seen}`
+      `G4=${(g4.mismatch_rate * 100).toFixed(3)}%  ` +
+      `G4w(svg/canvas)=${(g4w.svg_vs_webgl_rate * 100).toFixed(2)}%/${(g4w.canvas_vs_webgl_rate * 100).toFixed(2)}%  ` +
+      `G5=${g5.ok ? `${g5.minRatio}/${(g5.strongShare * 100).toFixed(0)}%` : "FAIL:" + g5.minRatio}  ` +
+      `G6=${g.gates.G6_bounds.ok ? "PASS" : "FAIL"}  ` +
+      `G7=${g.gates.G7_version.ok ? "PASS" : "FAIL"}`
   );
+}
+for (const b of report.badWorks) {
+  console.log(`[坏作品] ${b.name} → ${b.gate} ${b.caught ? "已筛掉 ✓" : "漏网 ✗"}`);
 }
 console.log(report.summary);
 process.exit(allPass ? 0 : 1);

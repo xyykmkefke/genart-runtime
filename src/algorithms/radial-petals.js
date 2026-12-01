@@ -111,13 +111,22 @@ export function generate(spec, render) {
         x: round4(cx + p.x * cos - p.y * sin),
         y: round4(cy + p.x * sin + p.y * cos),
       });
+      const wBase = toWorld(base);
+      const wTip = toWorld(tip);
+      const wCtrlO = toWorld(ctrlOuter);
+      const wCtrlI = toWorld(ctrlInner);
+
+      // G6 不越界：Q 曲线在其三控制点凸包内，四点全在画布内即可保证整片花瓣不出界。
+      // 出界花瓣整片跳过（RNG 消耗顺序不变，确定性不受影响）。
+      const worldPts = [wBase, wTip, wCtrlO, wCtrlI];
+      if (worldPts.some((p) => p.x < 0 || p.x > width || p.y < 0 || p.y > height)) continue;
 
       ir.push({
         op: "path",
         segments: [
-          { c: "M", ...toWorld(base) },
-          { c: "Q", cx: toWorld(ctrlOuter).x, cy: toWorld(ctrlOuter).y, x: toWorld(tip).x, y: toWorld(tip).y },
-          { c: "Q", cx: toWorld(ctrlInner).x, cy: toWorld(ctrlInner).y, x: toWorld(base).x, y: toWorld(base).y },
+          { c: "M", ...wBase },
+          { c: "Q", cx: wCtrlO.x, cy: wCtrlO.y, x: wTip.x, y: wTip.y },
+          { c: "Q", cx: wCtrlI.x, cy: wCtrlI.y, x: wBase.x, y: wBase.y },
         ],
         fill: mixHex(colorLo[intRange(rng, 0, colorLo.length)], colorHi[intRange(rng, 0, colorHi.length)], (layer + 1) / (layers + 1)),
         opacity: round4(0.85 + 0.1 * (layer / layers)),

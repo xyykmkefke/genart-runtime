@@ -1,0 +1,334 @@
+/**
+ * 渲染器 WebGL —— 消费同一份 IR（与 svg.js / canvas.js 同契约）。
+ *
+ * 实现要点（M2）：
+ * - Node 侧用 headless-gl（gl 包，动态 import，浏览器侧可用真 WebGL 上下文替换）；
+ * - 几何全部三角化后走 TRIANGLES：圆 = 三角扇（64 段）；多边形/闭合 path = 耳切三角化；
+ *   描边 = 段四边形 + 关节小圆扇（8 段，覆盖 round join 与 round cap，近似渲染）；
+ * - 透明度 = SRC_ALPHA/ONE_MINUS_SRC_ALPHA 混合（与 Canvas globalAlpha 同语义）；
+ * - 按立项方案风险表，WebGL 是"近似渲染"：MSAA 在 headless 环境不可靠，边缘 AA 与
+ *   SVG/Canvas 天然不同，门禁对 WebGL 放宽阈值并在报告中标注 approximate。
+ * - readPixels 行序自底向上，输出前垂直翻转回图像惯例（行 0 = 顶部）。
+ */
+
+/** 惰性加载 gl 原生包（仅在 Node 验证链路需要）。 */
+async function loadGL() {
+  const mod = await import("gl");
+  return mod.default ?? mod;
+}
+
+/**
+ * 创建 WebGL 上下文（headless-gl）。
+ * @returns {{gl: object, width: number, height: number}}
+ */
+export async function createGLContext(width, height) {
+  const createGL = await loadGL();
+  const gl = createGL(width, height, {
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  return { gl, width, height };
+}
+
+const VS_SRC = `
+attribute vec2 aPos;
+attribute vec4 aCol;
+varying vec4 vCol;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+  vCol = aCol;
+}`;
+
+const FS_SRC = `
+precision mediump float;
+varying vec4 vCol;
+void main() {
+  gl_FragColor = vCol;
+}`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error(`shader 编译失败: ${gl.getShaderInfoLog(s)}`);
+  }
+  return s;
+}
+
+/** "#rrggbb" → [r, g, b]（0-1 浮点）。 */
+function hexToRgbFloat(hex) {
+  return [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+}
+
+/** IR 坐标（y 向下）→ NDC。 */
+function toNDC(x, y, width, height) {
+  return [(x / width) * 2 - 1, 1 - (y / height) * 2];
+}
+
+/**
+ * 耳切三角化（简单多边形，顶点数 < 100，足够本项目的花瓣/背景用）。
+ * @returns {number[]} 扁平三角顶点序列 [x0,y0,x1,y1,...]
+ */
+export function triangulate(points) {
+  const n = points.length;
+  if (n < 3) return [];
+  const idx = [...Array(n).keys()];
+  // 保证逆时针（signed area > 0，注意本项目 y 轴向下，符号取反）
+  let area2 = 0;
+  for (let i = 0; i < n; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % n];
+    area2 += a.x * b.y - b.x * a.y;
+  }
+  if (area2 < 0) idx.reverse();
+
+  const tris = [];
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const pointInTri = (p, a, b, c) => {
+    const d1 = cross(a, b, p);
+    const d2 = cross(b, c, p);
+    const d3 = cross(c, a, p);
+    const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+    const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(hasNeg && hasPos);
+  };
+  let guard = 0;
+  while (idx.length > 3 && guard++ < n * n) {
+    let clipped = false;
+    for (let i = 0; i < idx.length; i++) {
+      const i0 = idx[(i + idx.length - 1) % idx.length];
+      const i1 = idx[i];
+      const i2 = idx[(i + 1) % idx.length];
+      const a = points[i0];
+      const b = points[i1];
+      const c = points[i2];
+      if (cross(a, b, c) <= 0) continue; // 凸性检查（逆时针要求 cross>0）
+      let earOk = true;
+      for (const j of idx) {
+        if (j === i0 || j === i1 || j === i2) continue;
+        if (pointInTri(points[j], a, b, c)) {
+          earOk = false;
+          break;
+        }
+      }
+      if (!earOk) continue;
+      tris.push(a, b, c);
+      idx.splice(i, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) break; // 数值退化，剩余点当扇处理
+  }
+  if (idx.length >= 3) {
+    for (let i = 1; i < idx.length - 1; i++) {
+      tris.push(points[idx[0]], points[idx[i]], points[idx[i + 1]]);
+    }
+  }
+  return tris;
+}
+
+/**
+ * path 的 segments 拉平为折线顶点序列。
+ * Q（二次贝塞尔）按固定 qSegs 采样打平——确定性、且与真曲线的偏差
+ * （花瓣尺度下 < 1px）远小于门禁容差。
+ */
+function pathToPolyline(segments, qSegs = 12) {
+  const pts = [];
+  let cur = null;
+  for (const s of segments) {
+    if (s.c === "M" || s.c === "L") {
+      pts.push({ x: s.x, y: s.y });
+      cur = s;
+    } else if (s.c === "Q") {
+      if (!cur) throw new Error("Q 段前必须有 M/L 定位起点");
+      const p0 = cur;
+      const p1 = { x: s.x, y: s.y };
+      for (let i = 1; i <= qSegs; i++) {
+        const t = i / qSegs;
+        const mt = 1 - t;
+        pts.push({
+          x: mt * mt * p0.x + 2 * mt * t * s.cx + t * t * p1.x,
+          y: mt * mt * p0.y + 2 * mt * t * s.cy + t * t * p1.y,
+        });
+      }
+      cur = p1;
+    } else {
+      throw new Error(`WebGL 渲染器不支持的 segment: ${s.c}`);
+    }
+  }
+  return pts;
+}
+
+/**
+ * 把 stroke 折线转换为三角顶点（段四边形 + 关节圆扇）。
+ * 圆扇 8 段：半径 ≤ ~1.1px 时与真圆的最大偏差 ~0.09px，在门禁容差内。
+ */
+function strokeToTris(pts, strokeWidth) {
+  const tris = [];
+  const half = strokeWidth / 2;
+  if (pts.length < 2) return tris;
+  const addFan = (cx, cy, segs = 8) => {
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      tris.push({ x: cx, y: cy }, { x: cx + half * Math.cos(a0), y: cy + half * Math.sin(a0) }, { x: cx + half * Math.cos(a1), y: cy + half * Math.sin(a1) });
+    }
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const q = pts[i + 1];
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-9) continue;
+    const nx = (-dy / len) * half;
+    const ny = (dx / len) * half;
+    tris.push({ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }, { x: q.x - nx, y: q.y - ny });
+    tris.push({ x: p.x + nx, y: p.y + ny }, { x: q.x - nx, y: q.y - ny }, { x: q.x + nx, y: q.y + ny });
+  }
+  // 关节圆（round join）+ 端点圆（round cap）
+  for (const p of pts) addFan(p.x, p.y);
+  return tris;
+}
+
+function circleToTris(cx, cy, r, segs = 64) {
+  const tris = [];
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    tris.push({ x: cx, y: cy }, { x: cx + r * Math.cos(a0), y: cy + r * Math.sin(a0) }, { x: cx + r * Math.cos(a1), y: cy + r * Math.sin(a1) });
+  }
+  return tris;
+}
+
+/**
+ * 渲染一份 IR 到 WebGL 上下文。
+ * IR 坐标系尺寸由 render 给出；帧缓冲分辨率由 ctx 决定（两者解耦，
+ * 这样可用 2× 分辨率上下文渲染同一份 IR 实现超采样）。
+ * @param {Array} ir 与 svg/canvas 渲染器相同的指令序列
+ * @param {{gl: object, width: number, height: number}} ctx createGLContext 的返回值
+ * @param {{width: number, height: number}} render IR 逻辑尺寸（与 svg/canvas 同参）
+ * @returns {Uint8Array} RGBA 像素（行 0 = 顶部，尺寸 = ctx.width × ctx.height）
+ */
+export function renderWebGL(ir, ctx, render) {
+  const { gl } = ctx;
+  const { width: fbW, height: fbH } = ctx;
+  const { width: irW, height: irH } = render;
+
+  const vs = compile(gl, gl.VERTEX_SHADER, VS_SRC);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, FS_SRC);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error(`program 链接失败: ${gl.getProgramInfoLog(prog)}`);
+  }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const aPos = gl.getAttribLocation(prog, "aPos");
+  const aCol = gl.getAttribLocation(prog, "aCol");
+  gl.enableVertexAttribArray(aPos);
+  gl.enableVertexAttribArray(aCol);
+  gl.viewport(0, 0, fbW, fbH);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  for (const inst of ir) {
+    let tris = [];
+    let color = null;
+    let alpha = inst.opacity === undefined ? 1 : inst.opacity;
+    if (inst.fill !== undefined) color = hexToRgbFloat(inst.fill);
+    else if (inst.stroke !== undefined) color = hexToRgbFloat(inst.stroke);
+    if (!color) continue;
+
+    if (inst.op === "circle" && inst.fill !== undefined) {
+      tris = circleToTris(inst.cx, inst.cy, inst.r);
+    } else if (inst.op === "polygon") {
+      tris = triangulate(inst.points);
+    } else if (inst.op === "path" && inst.fill !== undefined) {
+      tris = triangulate(pathToPolyline(inst.segments));
+    } else if (inst.op === "path" && inst.stroke !== undefined) {
+      tris = strokeToTris(pathToPolyline(inst.segments), inst.stroke_width);
+    } else if (inst.op === "circle" && inst.stroke !== undefined) {
+      // 描边圆：环带近似（外半径 r+w/2，内半径 r-w/2）
+      tris = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
+    }
+    if (tris.length === 0) continue;
+
+    const verts = new Float32Array(tris.length * 6);
+    for (let i = 0; i < tris.length; i++) {
+      const [nx, ny] = toNDC(tris[i].x, tris[i].y, irW, irH);
+      verts[i * 6] = nx;
+      verts[i * 6 + 1] = ny;
+      verts[i * 6 + 2] = color[0];
+      verts[i * 6 + 3] = color[1];
+      verts[i * 6 + 4] = color[2];
+      verts[i * 6 + 5] = alpha;
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(aCol, 4, gl.FLOAT, false, 24, 8);
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length);
+  }
+
+  // 读回并垂直翻转（GL 行 0 = 底 → 图像行 0 = 顶）
+  const raw = new Uint8Array(fbW * fbH * 4);
+  gl.readPixels(0, 0, fbW, fbH, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+  const out = new Uint8Array(fbW * fbH * 4);
+  const rowBytes = fbW * 4;
+  for (let y = 0; y < fbH; y++) {
+    out.set(raw.subarray((fbH - 1 - y) * rowBytes, (fbH - y) * rowBytes), y * rowBytes);
+    for (let x = 0; x < fbW; x++) out[y * rowBytes + x * 4 + 3] = 255;
+  }
+  return out;
+}
+
+/** 圆环描边 → 三角（外半径 r+w/2，内半径 r-w/2，各 64 段）。 */
+function ringToTris(cx, cy, r, strokeWidth) {
+  const ro = r + strokeWidth / 2;
+  const ri = Math.max(0, r - strokeWidth / 2);
+  const tris = [];
+  const segs = 64;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const po0 = { x: cx + ro * Math.cos(a0), y: cy + ro * Math.sin(a0) };
+    const po1 = { x: cx + ro * Math.cos(a1), y: cy + ro * Math.sin(a1) };
+    const pi0 = { x: cx + ri * Math.cos(a0), y: cy + ri * Math.sin(a0) };
+    const pi1 = { x: cx + ri * Math.cos(a1), y: cy + ri * Math.sin(a1) };
+    tris.push(po0, po1, pi1);
+    tris.push(po0, pi1, pi0);
+  }
+  return tris;
+}
+
+/**
+ * 2× 超采样降采样：2W×2H 像素 → W×H（2×2 块平均）。
+ * headless-gl 的 MSAA 不可靠，用"渲染 2 倍分辨率 + 块平均"软件模拟，
+ * 效果等价于 MSAA×2——细描边画风的边缘噪声显著下降（M2 实测）。
+ * @param {Uint8Array} pixels 2W×2H 的 RGBA
+ * @param {number} width 目标宽
+ * @param {number} height 目标高
+ */
+export function downsample2x(pixels, width, height) {
+  const srcW = width * 2;
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4;
+      const r00 = ((2 * y) * srcW + 2 * x) * 4;
+      const r01 = ((2 * y) * srcW + 2 * x + 1) * 4;
+      const r10 = ((2 * y + 1) * srcW + 2 * x) * 4;
+      const r11 = ((2 * y + 1) * srcW + 2 * x + 1) * 4;
+      for (let c = 0; c < 4; c++) {
+        out[o + c] = Math.round((pixels[r00 + c] + pixels[r01 + c] + pixels[r10 + c] + pixels[r11 + c]) / 4);
+      }
+    }
+  }
+  return out;
+}
