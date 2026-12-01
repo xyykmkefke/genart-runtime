@@ -1,8 +1,14 @@
 /**
- * 画廊/PWA 共用的展品清单：八算法，静态七算法 × 4 + 动画算法 × 4（确定性生成）。
+ * 画廊/PWA 共用的展品清单：九算法，静态七算法 × 4 + 动画算法 × 4 + 骨架扁平插画 × 9。
  * build-gallery.mjs 与 build-pwa.mjs 共用，保证两个分发渠道作品一致。
  */
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildPackage } from "../src/package.js";
+
+const SKELETON_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "examples", "skeletons");
+const skeleton = (name) => JSON.parse(readFileSync(join(SKELETON_DIR, `${name}.json`), "utf8"));
 
 export function curatedPackages() {
   const specs = [
@@ -39,6 +45,17 @@ export function curatedPackages() {
     { algorithm: "orbit-petals", seed: 2026, params: { petals: 16, layers: 4, swirl: 2, breatheAmp: 0.1, palette: "nocturne" }, animation: { fps: 30, frames: 90 } },
     { algorithm: "orbit-petals", seed: 7, params: { petals: 6, layers: 2, swirl: 0, breatheAmp: 0.15, palette: "rhapsody" }, animation: { fps: 24, frames: 96 } },
     { algorithm: "orbit-petals", seed: 1618, params: { petals: 20, layers: 3, swirl: 3, palette: "reverie" }, animation: { fps: 30, frames: 150 } },
+    // 骨架扁平插画（可验证文生图管线：语义层 → 骨架 → 指纹作品）：同骨架异 seed 换外衣
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("cat"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 7, params: { skeleton: skeleton("cat"), palette: "nocturne" } },
+    { algorithm: "skeleton-flat", seed: 314, params: { skeleton: skeleton("bot"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("snowman"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("rocket"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("mushroom"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("penguin"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("rabbit"), palette: "dorian" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("christmas-tree"), palette: "aubade" } },
+    { algorithm: "skeleton-flat", seed: 42, params: { skeleton: skeleton("tea"), palette: "dorian" } },
   ];
   return specs.map((spec) => {
     const { animation, ...rest } = spec;

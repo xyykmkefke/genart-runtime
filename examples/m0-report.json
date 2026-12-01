@@ -1391,6 +1391,447 @@
           "reason": null
         }
       }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 6.48,
+          "strict_rate": 0.0005,
+          "strict_max_distance": 44.7,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.018,
+          "worstColor": "#f9f5f3",
+          "strongShare": 1,
+          "total": 21,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 22,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 12.12,
+          "strict_rate": 0.000275,
+          "strict_max_distance": 49.2,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.11,
+          "worstColor": "#ef476f",
+          "strongShare": 1,
+          "total": 14,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 15,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 13.86,
+          "strict_rate": 0.000575,
+          "strict_max_distance": 48.02,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.018,
+          "worstColor": "#f9f5f3",
+          "strongShare": 1,
+          "total": 20,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 21,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 7.48,
+          "strict_rate": 0.00045,
+          "strict_max_distance": 40.24,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.018,
+          "worstColor": "#f9f5f3",
+          "strongShare": 1,
+          "total": 16,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 17,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 9.64,
+          "strict_rate": 0.000425,
+          "strict_max_distance": 48.02,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.018,
+          "worstColor": "#f9f5f3",
+          "strongShare": 1,
+          "total": 20,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 21,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 23.58,
+          "strict_rate": 0.001075,
+          "strict_max_distance": 116.88,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.11,
+          "worstColor": "#ef476f",
+          "strongShare": 1,
+          "total": 14,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 15,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
+    },
+    {
+      "algorithm": "skeleton-flat",
+      "id": "urn:art:skeletonflat-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 10.39,
+          "strict_rate": 0.001,
+          "strict_max_distance": 51.49,
+          "threshold_rate": 0.01,
+          "ok": true
+        },
+        "G4_webgl": {
+          "approximate": true,
+          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+          "supersample": 2,
+          "blur_radius": 4,
+          "svg_vs_webgl_rate": 0,
+          "canvas_vs_webgl_rate": 0,
+          "samples": 40000,
+          "threshold_rate": 0.02,
+          "ok": true
+        },
+        "G5_contrast": {
+          "ok": true,
+          "floor": 1.2,
+          "strongRatio": 3,
+          "coverageThreshold": 0.6,
+          "minRatio": 5.11,
+          "worstColor": "#ef476f",
+          "strongShare": 1,
+          "total": 9,
+          "background": "#101418",
+          "floorOk": true,
+          "coverageOk": true
+        },
+        "G6_bounds": {
+          "ok": true,
+          "checked": 10,
+          "violations": [],
+          "tolerance": 0.5
+        },
+        "G7_version": {
+          "ok": true,
+          "packVersion": "1.0.0",
+          "runtimeVersion": "1.0.0",
+          "reason": null
+        }
+      }
     }
   ],
   "badWorks": [
