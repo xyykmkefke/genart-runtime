@@ -22,7 +22,7 @@ import {
   validateParams as brValidate,
 } from "../src/algorithms/bezier-ribbons.js";
 
-test("注册表：九算法可取、未知 id 报错", () => {
+test("注册表：十算法可取、未知 id 报错", () => {
   assert.deepEqual(ALGORITHM_IDS.sort(), [
     "bezier-ribbons",
     "flow-field",
@@ -30,6 +30,7 @@ test("注册表：九算法可取、未知 id 报错", () => {
     "orbit-petals",
     "packed-circles",
     "radial-petals",
+    "skeleton-combo",
     "skeleton-flat",
     "voronoi-shards",
     "wave-lines",
@@ -39,19 +40,19 @@ test("注册表：九算法可取、未知 id 报错", () => {
 });
 
 test("调色板 enum 由注册表派生：全算法接受全部注册调色板", () => {
-  // skeleton-flat 的骨架是必需参数，矩阵测试统一喂一个最小合法骨架
+  // skeleton-flat / skeleton-combo 的骨架是必需参数，矩阵测试统一喂最小合法骨架
   const MINI_SKELETON = {
     canvas: { width: 800, height: 800 },
     parts: [{ id: "dot", role: "body", shape: { type: "ellipse", cx: 400, cy: 400, rx: 100, ry: 100 } }],
   };
+  const skeletonExtra = (id) =>
+    id === "skeleton-flat" ? { skeleton: MINI_SKELETON } : id === "skeleton-combo" ? { skeletons: [MINI_SKELETON, MINI_SKELETON] } : {};
   for (const id of ALGORITHM_IDS) {
     const mod = getAlgorithm(id);
     for (const name of Object.keys(PALETTES)) {
-      const extra = id === "skeleton-flat" ? { skeleton: MINI_SKELETON } : {};
-      assert.doesNotThrow(() => mod.validateParams({ palette: name, ...extra }), `${id} 应接受调色板 ${name}`);
+      assert.doesNotThrow(() => mod.validateParams({ palette: name, ...skeletonExtra(id) }), `${id} 应接受调色板 ${name}`);
     }
-    const badExtra = id === "skeleton-flat" ? { skeleton: MINI_SKELETON } : {};
-    assert.throws(() => mod.validateParams({ palette: "rainbow", ...badExtra }), `${id} 应拒绝未注册调色板`);
+    assert.throws(() => mod.validateParams({ palette: "rainbow", ...skeletonExtra(id) }), `${id} 应拒绝未注册调色板`);
   }
 });
 
