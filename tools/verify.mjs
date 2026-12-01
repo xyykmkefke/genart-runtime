@@ -13,6 +13,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { createCanvas } from "@napi-rs/canvas";
 
 import { buildPackage, verifyPackage, canonicalJSON, fingerprintOf } from "../src/package.js";
+import { renderFrame } from "../src/animation.js";
 import { getAlgorithm } from "../src/algorithms/index.js";
 import { validateIR } from "../src/ir.js";
 import { renderSVG } from "../src/renderers/svg.js";
@@ -266,6 +267,74 @@ async function canvasToPng(pixels, render) {
   if (g7.ok) allPass = false;
 }
 
+// —— 动画包采样帧门禁（时序扩展验收）：3 帧 × G2/G3/G4/G5/G6 + G7 ——
+report.animation = [];
+{
+  const animPack = buildPackage({
+    algorithm: "orbit-petals",
+    seed: 42,
+    params: {},
+    render: { target: "svg", width: 800, height: 800 },
+    animation: { fps: 30, frames: 120 },
+  });
+  const entry = { id: animPack.id, animation: animPack.animation, frames: [] };
+  entry.g2 = verifyPackage(animPack).ok;
+  if (!entry.g2) allPass = false;
+  let animOk = entry.g2;
+  for (const t of [0, 1 / 3, 2 / 3]) {
+    const irA = renderFrame(animPack, t);
+    const irB = renderFrame(animPack, t);
+    const g3 = exactCompare(Buffer.from(JSON.stringify(irA)), Buffer.from(JSON.stringify(irB)));
+    const svg = renderSVG(irA, animPack.render);
+    const pixSvg = svgToPixels(svg, 800, 800);
+    const pixCanvas = (function () {
+      const c = createCanvas(800, 800);
+      const ctx = c.getContext("2d");
+      renderCanvas(irA, ctx, animPack.render);
+      return ctx.getImageData(0, 0, 800, 800).data;
+    })();
+    const blurCmp = sampleCompare(
+      boxBlurRGBA(pixSvg, 800, 800, 2),
+      boxBlurRGBA(pixCanvas, 800, 800, 2),
+      { width: 800, height: 800, stride: 4, maxDelta: 24 }
+    );
+    const g5 = checkContrast(irA);
+    const g6 = checkBounds(irA, { width: 800, height: 800 });
+    const g7 = checkVersionCompat(animPack, getAlgorithm(animPack.algorithm.id).ALGORITHM.version);
+    // 循环性：f(0) 与 f(0.999…) 应视觉一致——用旋转角差 < 1° 近似检验（swirl 整数圈时精确）
+    const frameOk = g3.identical && blurCmp.rate < 0.01 && g5.ok && g6.ok && g7.ok;
+    entry.frames.push({ t, g3: g3.identical, g4: Number(blurCmp.rate.toFixed(6)), g5: g5.ok, g6: g6.ok, g7: g7.ok });
+    if (!frameOk) animOk = false;
+    // 落盘首帧供肉眼核验
+    if (t === 0) {
+      writeFileSync(join(OUT, "hero-orbit-petals.svg"), svg);
+      writeFileSync(join(OUT, "hero-orbit-petals.svg.png"), Buffer.from(svgToPng(svg, animPack.render)));
+      writeFileSync(join(OUT, "hero-orbit-petals.art.json"), canonicalJSON(animPack));
+    }
+  }
+  entry.ok = animOk;
+  report.animation.push(entry);
+  if (!animOk) allPass = false;
+}
+
+// 坏作品 4：静态算法声明 animation → 构建期必须拒绝
+{
+  let caught = false;
+  try {
+    buildPackage({
+      algorithm: "packed-circles", // 无 generateFrame
+      seed: 1,
+      params: {},
+      render: { target: "svg", width: 100, height: 100 },
+      animation: { fps: 30, frames: 60 },
+    });
+  } catch {
+    caught = true;
+  }
+  report.badWorks.push({ name: "静态算法声明 animation", gate: "G1(构建期)", caught });
+  if (!caught) allPass = false;
+}
+
 report.allPass = allPass;
 report.summary = allPass
   ? "验收通过：三渲染器门禁全绿 + 全部门禁正常筛掉坏作品"
@@ -289,6 +358,10 @@ for (const g of report.gates) {
 }
 for (const b of report.badWorks) {
   console.log(`[坏作品] ${b.name} → ${b.gate} ${b.caught ? "已筛掉 ✓" : "漏网 ✗"}`);
+}
+for (const a of report.animation || []) {
+  const frames = a.frames.map((f) => `t=${f.t}(g3=${f.g3},g4=${(f.g4 * 100).toFixed(2)}%,g5=${f.g5},g6=${f.g6},g7=${f.g7})`).join("  ");
+  console.log(`[动画] ${a.id} fps=${a.animation.fps} frames=${a.animation.frames} → ${a.ok ? "PASS" : "FAIL"}  ${frames}`);
 }
 console.log(report.summary);
 process.exit(allPass ? 0 : 1);

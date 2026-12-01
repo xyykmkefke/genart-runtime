@@ -1047,6 +1047,48 @@
       "detail": {
         "reason": "主版本不兼容: 包 2.x vs 运行时 1.x"
       }
+    },
+    {
+      "name": "静态算法声明 animation",
+      "gate": "G1(构建期)",
+      "caught": true
+    }
+  ],
+  "animation": [
+    {
+      "id": "urn:art:orbitpetals-42",
+      "animation": {
+        "fps": 30,
+        "frames": 120
+      },
+      "frames": [
+        {
+          "t": 0,
+          "g3": true,
+          "g4": 0,
+          "g5": true,
+          "g6": true,
+          "g7": true
+        },
+        {
+          "t": 0.3333333333333333,
+          "g3": true,
+          "g4": 0,
+          "g5": true,
+          "g6": true,
+          "g7": true
+        },
+        {
+          "t": 0.6666666666666666,
+          "g3": true,
+          "g4": 0,
+          "g5": true,
+          "g6": true,
+          "g7": true
+        }
+      ],
+      "g2": true,
+      "ok": true
     }
   ],
   "allPass": true,

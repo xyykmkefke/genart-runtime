@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 全部完成**。七个算法、五调色板、三渲染器、七道门禁、单文件画廊，测试 66 项全绿。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展全部完成**。八个算法、五调色板、三渲染器、七道门禁、单文件画廊（含 4 幅动画）、动画时序规范，测试 73 项全绿。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -12,7 +12,7 @@
 
 ```bash
 npm install
-npm test               # 66 项测试
+npm test               # 73 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
 npm run preview:gallery  # 核验画廊交付物：抽包验指纹 + 渲染缩略拼图
@@ -23,7 +23,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 ## 画廊
 
-双击打开 `dist/gallery.html` 即用：**28 幅内嵌作品包**（七算法 × 4）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**导出 SVG / PNG / .art.json**。
+双击打开 `dist/gallery.html` 即用：**32 幅内嵌作品包**（含 4 幅动画作品）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
 
 单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
 
@@ -38,6 +38,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | `wave-lines` | 正弦波纹线族 | path 的 Q 二次曲线密度、linecap 三枚举混用、行间 opacity 渐变 |
 | `voronoi-shards` | 泰森多边形碎片 | 半平面裁剪纯算术确定性、耳切对任意凸多边形的适应性 |
 | `bezier-ribbons` | 闭合月牙彩带 | **path fill 模式首个真实覆盖**、凹多边形耳切、贝塞尔凸包性质 |
+| `orbit-petals` | 轨道花瓣（动画） | **时序扩展首个实现**：骨架固定姿态随时间（RNG 与 t 无关）、整圈旋转 + 分层呼吸保证 f(0)≡f(1) |
 
 每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
@@ -79,6 +80,12 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 每个调色板 = 背景 + 6 前景色 + 3 点缀色，颜色一律 `#rrggbb`。算法参数里的 `palette` 枚举**从注册表键派生**（`Object.keys(PALETTES)`）——新增调色板零算法改动，新名即刻全算法可用。
 
+## 动画（时序扩展）
+
+`spec/genart-animation-spec.md`：作品包新增**可选** `animation: { fps, frames }` 声明，算法可选实现 `generateFrame(spec, t, render)`（t 为循环相位）。
+
+三条硬契约：**作品包仍是单文件配方卡**（不存帧，时间参数化）、**RNG 与 t 无关**（骨架固定姿态随时间）、**必须循环**（f(0) ≡ f(1)）。渲染器零改动；门禁按采样帧（t = 0, 1/3, 2/3）验证 G2–G7；画廊详情页自动播放。无 `animation` 字段 = 静态作品，行为与旧版完全一致（指纹向后兼容）。
+
 跨环境指纹用纯 JS 同步 SHA-256（`src/hash.js`，经 NIST 向量与 node:crypto 对照验证）——浏览器与 Node 走同一份指纹代码。
 
 ## 确定性契约（算法作者必读）
@@ -106,10 +113,12 @@ node tools/validate-package.mjs path/to/xxx.art.json
 ```
 spec/
   genart-format-spec.md   genart/1 格式规范 v1.0.0（对外可分享）
-  genart-1.schema.json    JSON Schema draft-07
+  genart-animation-spec.md 时序扩展规范 v1.0.0（动画声明 + generateFrame 契约）
+  genart-1.schema.json    JSON Schema draft-07（含可选 animation 字段）
 src/
   prng.js                mulberry32 确定性 PRNG（禁 Math.random/Date）
   ir.js                  IR 中间表示 + 校验（circle/polygon/path，fill/stroke 双模式）
+  animation.js           动画运行时：包 + 相位 t → 帧 IR（组合矩阵校验）
   palette.js             命名调色板与颜色工具
   package.js             作品包构建 / 规范化 JSON / SHA256 指纹（G1/G2）
   hash.js                纯 JS 同步 SHA-256（跨环境指纹，node:crypto 对照验证）
@@ -123,6 +132,7 @@ src/
     wave-lines.js        正弦波纹线族
     voronoi-shards.js    泰森多边形碎片（半平面裁剪）
     bezier-ribbons.js    闭合贝塞尔月牙彩带（path fill 首覆盖）
+    orbit-petals.js      轨道花瓣（动画示范，时序扩展首实现）
   renderers/
     svg.js               IR → SVG 字符串（无 DOM 依赖）
     canvas.js            IR → Canvas2D 调用（Node/浏览器共用）
@@ -134,9 +144,9 @@ tools/
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
-test/                    node --test，66 项
+test/                    node --test，73 项
 dist/
-  gallery.html           画廊单文件产物（28 作品，构建生成，已入库可直接打开）
+  gallery.html           画廊单文件产物（32 作品含 4 动画，构建生成，已入库可直接打开）
 examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
 
@@ -151,3 +161,4 @@ examples/                hero-* 三渲染器产物 + m0-report.json + gallery-pr
 - [x] A1 算法扩展二期（七算法：voronoi-shards 半平面裁剪 + bezier-ribbons 填补 path fill 空缺）
 - [x] A2 调色板系统化（五调色板 + palette 枚举从注册表派生，新增零算法改动）
 - [x] A3 仓库公开发布
+- [x] 动画支持（时序 IR 扩展：animation 声明 + generateFrame 契约 + 采样帧门禁 + 画廊播放）

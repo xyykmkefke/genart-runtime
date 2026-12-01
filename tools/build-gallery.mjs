@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 mkdirSync(DIST, { recursive: true });
 
-/** 画廊展品：七算法 × 4，覆盖不同 seed / 参数 / 调色板（确定性生成）。 */
+/** 画廊展品：八算法，静态七算法 × 4 + 动画算法 × 4（确定性生成）。 */
 function curatedPackages() {
   const specs = [
     { algorithm: "radial-petals", seed: 42, params: { symmetry: 8, layers: 5, palette: "dorian" } },
@@ -48,10 +48,16 @@ function curatedPackages() {
     { algorithm: "bezier-ribbons", seed: 808, params: { ribbons: 60, curveRate: 0.8, accentRate: 0.15, palette: "aubade" } },
     { algorithm: "bezier-ribbons", seed: 271, params: { ribbons: 18, curveRate: 0.3, palette: "nocturne" } },
     { algorithm: "bezier-ribbons", seed: 1618, params: { ribbons: 36, curveRate: 0.55, palette: "rhapsody" } },
+    // 动画示范（时序扩展首个作品）：轨道花瓣，4 秒循环
+    { algorithm: "orbit-petals", seed: 42, params: {}, animation: { fps: 30, frames: 120 } },
+    { algorithm: "orbit-petals", seed: 2026, params: { petals: 16, layers: 4, swirl: 2, breatheAmp: 0.1, palette: "nocturne" }, animation: { fps: 30, frames: 90 } },
+    { algorithm: "orbit-petals", seed: 7, params: { petals: 6, layers: 2, swirl: 0, breatheAmp: 0.15, palette: "rhapsody" }, animation: { fps: 24, frames: 96 } },
+    { algorithm: "orbit-petals", seed: 1618, params: { petals: 20, layers: 3, swirl: 3, palette: "reverie" }, animation: { fps: 30, frames: 150 } },
   ];
-  return specs.map((spec) =>
-    buildPackage({ ...spec, render: { target: "svg", width: 800, height: 800 } })
-  );
+  return specs.map((spec) => {
+    const { animation, ...rest } = spec;
+    return buildPackage({ ...rest, render: { target: "svg", width: 800, height: 800 }, animation });
+  });
 }
 
 // 1. 打包浏览器运行时（gl 为 Node 原生包，标记 external；浏览器分支不会走到）
