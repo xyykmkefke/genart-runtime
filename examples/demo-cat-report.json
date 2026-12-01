@@ -1,0 +1,26 @@
+{
+  "what": "S1 示范猫：手写 IR 具象图形可行性验证",
+  "instructions": 41,
+  "g3_reproducible": true,
+  "g4_svg_vs_canvas": {
+    "rate": 0,
+    "threshold": 0.01,
+    "ok": true
+  },
+  "g4_svg_vs_webgl": {
+    "rate": 0.0007,
+    "threshold": 0.02,
+    "ok": true
+  },
+  "g5_contrast": {
+    "ok": true,
+    "minRatio": 1.815,
+    "strongShare": 0.85,
+    "worstColor": "#6b4423"
+  },
+  "g6_bounds": {
+    "ok": true,
+    "violations": 0
+  },
+  "allPass": true
+}
