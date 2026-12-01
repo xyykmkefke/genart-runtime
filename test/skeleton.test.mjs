@@ -249,3 +249,21 @@ test("combo 门禁：G5 对比度与 G6 出界全过", () => {
   assert.ok(checkContrast(ir).ok, "combo G5");
   assert.ok(checkBounds(ir, RENDER).ok, "combo G6");
 });
+
+test("combo layout=column：上下排列、分隔带无坐标、layout 进指纹", () => {
+  // column: 沿 y 轴切（gap=40 → 分隔带 [380,420]），子视口 [0,380] 与 [420,800]
+  const pack = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian", layout: "column", gap: 40, jitter: 0 });
+  const ir = scGenerate(pack, pack.render);
+  const lo = 380, hi = 420;
+  const inGap = ir.slice(1).some((inst) => {
+    const ys = [];
+    if (inst.points) for (const p of inst.points) ys.push(p.y);
+    if (inst.segments) for (const sgm of inst.segments) ys.push(sgm.y, sgm.cy ?? sgm.y);
+    if (inst.cy !== undefined) ys.push(inst.cy + inst.r, inst.cy - inst.r);
+    return ys.some((y) => y > lo && y < hi);
+  });
+  assert.equal(inGap, false, "column 除背景外无 y 坐标落入分隔带");
+  const rowPack = comboPack(42, { skeletons: [catSkeleton, botSkeleton], palette: "dorian", layout: "row", gap: 40 });
+  assert.notEqual(pack.fingerprint, rowPack.fingerprint, "layout 进指纹");
+  assert.throws(() => scValidate({ skeletons: [catSkeleton, botSkeleton], layout: "diagonal" }), /layout/);
+});
