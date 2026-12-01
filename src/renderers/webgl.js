@@ -2,7 +2,7 @@
  * 渲染器 WebGL —— 消费同一份 IR（与 svg.js / canvas.js 同契约）。
  *
  * 实现要点（M2）：
- * - Node 侧用 headless-gl（gl 包，动态 import，浏览器侧可用真 WebGL 上下文替换）；
+ * - 上下文跨环境：浏览器用原生 WebGL（canvas.getContext），Node 用 headless-gl（动态 import）；
  * - 几何全部三角化后走 TRIANGLES：圆 = 三角扇（64 段）；多边形/闭合 path = 耳切三角化；
  *   描边 = 段四边形 + 关节小圆扇（8 段，覆盖 round join 与 round cap，近似渲染）；
  * - 透明度 = SRC_ALPHA/ONE_MINUS_SRC_ALPHA 混合（与 Canvas globalAlpha 同语义）；
@@ -11,18 +11,21 @@
  * - readPixels 行序自底向上，输出前垂直翻转回图像惯例（行 0 = 顶部）。
  */
 
-/** 惰性加载 gl 原生包（仅在 Node 验证链路需要）。 */
-async function loadGL() {
-  const mod = await import("gl");
-  return mod.default ?? mod;
-}
-
 /**
- * 创建 WebGL 上下文（headless-gl）。
- * @returns {{gl: object, width: number, height: number}}
+ * 创建 WebGL 上下文：浏览器用原生 WebGL（canvas.getContext），Node 用 headless-gl。
+ * 两者同为 WebGL1 API，renderWebGL 对上下文来源无感知。
+ * @returns {{gl: object, width: number, height: number, canvas?: HTMLCanvasElement}}
  */
 export async function createGLContext(width, height) {
-  const createGL = await loadGL();
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+    if (!gl) throw new Error("浏览器不支持 WebGL");
+    return { gl, width, height, canvas };
+  }
+  const createGL = (await import(/* node 原生包，浏览器打包时标记 external */ "gl")).default;
   const gl = createGL(width, height, {
     antialias: true,
     preserveDrawingBuffer: true,

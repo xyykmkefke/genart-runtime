@@ -3,8 +3,10 @@
  *
  * 指纹口径（立项方案 §3.2）：对 {seed, algorithm, params, render} 规范化后取 SHA256。
  * 规范化 = 键按字典序排序的紧凑 JSON（无空格），杜绝键序差异导致指纹漂移。
+ * 哈希用纯 JS 同步实现（src/hash.js），Node 与浏览器共用同一份代码——
+ * 这是画廊单文件化（M3）的前提。
  */
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./hash.js";
 import { getAlgorithm } from "./algorithms/index.js";
 
 export const FORMAT = "genart/1";
@@ -28,9 +30,7 @@ function sortKeys(v) {
 
 /** 计算指纹。 */
 export function fingerprintOf({ seed, algorithm, params, render }) {
-  const h = createHash("sha256");
-  h.update(canonicalJSON({ seed, algorithm, params, render }));
-  return `sha256:${h.digest("hex")}`;
+  return `sha256:${sha256Hex(canonicalJSON({ seed, algorithm, params, render }))}`;
 }
 
 /**
