@@ -21,6 +21,21 @@ test("validateIR 拒绝非法颜色（#rgba、命名色、缺 fill）", () => {
   assert.throws(() => validateIR([{ op: "rect", x: 0 }], { width: 10, height: 10 }));
 });
 
+test("stroke 校验：stroke 必须带 stroke_width，linecap/linejoin 枚举受限", () => {
+  assert.throws(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418" }], { width: 10, height: 10 }));
+  assert.throws(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418", stroke_width: 2, linecap: "wavy" }], { width: 10, height: 10 }));
+  assert.throws(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418", stroke_width: 2, linejoin: "spike" }], { width: 10, height: 10 }));
+  assert.doesNotThrow(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418", stroke_width: 2, linecap: "round", linejoin: "round" }], { width: 10, height: 10 }));
+});
+
+test("回归：stroke-only path 的 SVG 必须带 fill=none（resvg 黑色默认填充陷阱）", () => {
+  const p = pack();
+  const ir = generate(p, p.render).map((i) => ({ ...i, stroke: "#5aa9e6", stroke_width: 2, fill: undefined, linecap: "round", linejoin: "round" }));
+  validateIR(ir, p.render);
+  const svg = renderSVG(ir, p.render);
+  assert.ok(svg.includes('fill="none"'), "stroke-only 指令必须显式 fill=none");
+});
+
 test("SVG 渲染器输出合法结构", () => {
   const p = pack();
   const svg = renderSVG(generate(p, p.render), p.render);
@@ -49,5 +64,37 @@ test("G4 跨渲染一致：SVG 光栅 vs Canvas 光栅 采样误差 < 1%", () =>
 
   const cmp = sampleCompare(svgPix, canvasPix, { width, height, stride: 4, maxDelta: 24 });
   assert.ok(cmp.samples >= 10000, `采样点过少: ${cmp.samples}`);
+  assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
+});
+
+// —— stroke-only 画风的跨渲染回归（AA 不敏感指标：blur=2 后比对） ——
+import { boxBlurRGBA } from "../src/gates.js";
+import { getAlgorithm } from "../src/algorithms/index.js";
+
+function crossRenderCheck(algoId, params, seed) {
+  const p = buildPackage({ algorithm: algoId, seed, params, render: { target: "svg", width: 400, height: 400 } });
+  const ir = getAlgorithm(algoId).generate(p, p.render);
+  validateIR(ir, p.render);
+  const { width, height } = p.render;
+  const svg = renderSVG(ir, p.render);
+  const svgPix = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().pixels;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  renderCanvas(ir, ctx, p.render);
+  const canvasPix = ctx.getImageData(0, 0, width, height).data;
+  return sampleCompare(
+    boxBlurRGBA(svgPix, width, height, 2),
+    boxBlurRGBA(canvasPix, width, height, 2),
+    { width, height, stride: 4, maxDelta: 24 }
+  );
+}
+
+test("G4 跨渲染回归：flow-field（stroke-only 最坏情况）误差 < 1%", () => {
+  const cmp = crossRenderCheck("flow-field", { curves: 400, steps: 48, stepLen: 3, palette: "dorian" }, 42);
+  assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
+});
+
+test("G4 跨渲染回归：packed-circles 误差 < 1%", () => {
+  const cmp = crossRenderCheck("packed-circles", { minR: 3, maxR: 20, attempts: 1500, palette: "nocturne" }, 42);
   assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
 });

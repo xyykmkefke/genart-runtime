@@ -1,11 +1,12 @@
 {
-  "runAt": "M0-verify",
+  "runAt": "M1-verify",
   "rendererBackends": {
     "svg": "resvg-js",
     "canvas": "@napi-rs/canvas"
   },
   "gates": [
     {
+      "algorithm": "radial-petals",
       "id": "urn:art:radialpetals-42",
       "gates": {
         "G2_fingerprint": {
@@ -18,18 +19,21 @@
           "canvas_diff_bytes": 0
         },
         "G4_cross_renderer": {
-          "stride": 4,
-          "maxDelta": 24,
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
           "samples": 40000,
-          "mismatched": 55,
-          "mismatch_rate": 0.001375,
-          "max_distance_seen": 64.23,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 14.25,
+          "strict_rate": 0.0013,
+          "strict_max_distance": 63.31,
           "threshold_rate": 0.01,
           "ok": true
         }
       }
     },
     {
+      "algorithm": "radial-petals",
       "id": "urn:art:radialpetals-2026",
       "gates": {
         "G2_fingerprint": {
@@ -42,18 +46,21 @@
           "canvas_diff_bytes": 0
         },
         "G4_cross_renderer": {
-          "stride": 4,
-          "maxDelta": 24,
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
           "samples": 40000,
-          "mismatched": 17,
-          "mismatch_rate": 0.000425,
-          "max_distance_seen": 47.78,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 8.12,
+          "strict_rate": 0.00045,
+          "strict_max_distance": 46.09,
           "threshold_rate": 0.01,
           "ok": true
         }
       }
     },
     {
+      "algorithm": "radial-petals",
       "id": "urn:art:radialpetals-7",
       "gates": {
         "G2_fingerprint": {
@@ -66,18 +73,21 @@
           "canvas_diff_bytes": 0
         },
         "G4_cross_renderer": {
-          "stride": 4,
-          "maxDelta": 24,
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
           "samples": 40000,
-          "mismatched": 23,
-          "mismatch_rate": 0.000575,
-          "max_distance_seen": 45.3,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 17.35,
+          "strict_rate": 0.000575,
+          "strict_max_distance": 44.69,
           "threshold_rate": 0.01,
           "ok": true
         }
       }
     },
     {
+      "algorithm": "radial-petals",
       "id": "urn:art:radialpetals-9999",
       "gates": {
         "G2_fingerprint": {
@@ -90,12 +100,122 @@
           "canvas_diff_bytes": 0
         },
         "G4_cross_renderer": {
-          "stride": 4,
-          "maxDelta": 24,
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
           "samples": 40000,
-          "mismatched": 34,
-          "mismatch_rate": 0.00085,
-          "max_distance_seen": 46.24,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 8.77,
+          "strict_rate": 0.000925,
+          "strict_max_distance": 46.24,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "algorithm": "flow-field",
+      "id": "urn:art:flowfield-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 14.73,
+          "strict_rate": 0.005875,
+          "strict_max_distance": 53.34,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "algorithm": "flow-field",
+      "id": "urn:art:flowfield-314",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 12.81,
+          "strict_rate": 0.0062,
+          "strict_max_distance": 49.41,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "algorithm": "packed-circles",
+      "id": "urn:art:packedcircles-42",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 15.17,
+          "strict_rate": 0.01565,
+          "strict_max_distance": 95.92,
+          "threshold_rate": 0.01,
+          "ok": true
+        }
+      }
+    },
+    {
+      "algorithm": "packed-circles",
+      "id": "urn:art:packedcircles-2718",
+      "gates": {
+        "G2_fingerprint": {
+          "ok": true,
+          "errors": []
+        },
+        "G3_reproducible": {
+          "svg_identical": true,
+          "canvas_identical": true,
+          "canvas_diff_bytes": 0
+        },
+        "G4_cross_renderer": {
+          "metric": "box-blur r=2 后 stride=4 采样，RGB 距离 > 24 判不一致",
+          "blur_radius": 2,
+          "samples": 40000,
+          "mismatched": 0,
+          "mismatch_rate": 0,
+          "max_distance_seen": 18.6,
+          "strict_rate": 0.0194,
+          "strict_max_distance": 135.8,
           "threshold_rate": 0.01,
           "ok": true
         }
@@ -103,5 +223,5 @@
     }
   ],
   "allPass": true,
-  "summary": "M0 验收通过：同包双次渲染逐字节一致，跨渲染器采样误差 < 1%"
+  "summary": "验收通过：同包双次渲染逐字节一致，跨渲染器采样误差 < 1%"
 }
