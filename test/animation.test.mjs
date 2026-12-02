@@ -42,6 +42,27 @@ test("orbit-petals RNG 与 t 无关：任意相位元素数一致且顶点界内
   }
 });
 
+test("orbit-petals 参数上限＋呼吸放大时任意相位不越界（G6 对动画帧必须成立）", () => {
+  // 回归：此前 maxR=0.44·min(w,h) 叠加 breatheAmp 放大与层间外推 d 无包络保护，
+  // petals=24/layers=5/breatheAmp=0.2 时实测溢出画布 21px（seed 99, t=0）。
+  const params = validateParams({ petals: 24, layers: 5, swirl: 3, breatheAmp: 0.2 });
+  for (const seed of [0, 7, 99, 2026]) {
+    for (let f = 0; f < 24; f++) {
+      const t = f / 24;
+      const ir = generateFrame({ seed, params }, t, RENDER);
+      for (const inst of ir) {
+        if (inst.op !== "polygon") continue;
+        for (const p of inst.points) {
+          assert.ok(
+            p.x >= 0 && p.x <= 400 && p.y >= 0 && p.y <= 400,
+            `seed=${seed} t=${t.toFixed(3)} 顶点越界: ${JSON.stringify(p)}`
+          );
+        }
+      }
+    }
+  }
+});
+
 test("orbit-petals generate ≡ generateFrame(t=0)", () => {
   const pack = mkPack();
   assert.equal(

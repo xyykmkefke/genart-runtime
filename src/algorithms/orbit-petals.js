@@ -116,16 +116,29 @@ export function generateFrame(spec, t, render) {
     color: pal.hearts[Math.floor(rng() * pal.hearts.length)],
   };
 
+  // 包络收缩系数：花瓣径向最远点 = 层间外推 d + (len·breathe + wobble)，最坏相位下
+  // 会超过画布内切半径（petals 24 / layers 5 / breatheAmp 0.2 时实测溢出 21px）。
+  // 按最坏情况整体等比收缩（纯算术、不消耗 RNG、scale=1 时逐字节不变），
+  // 保证所有顶点留在画布内——G6 对动画帧同样成立。
+  const R_MAX = Math.min(width, height) / 2 - 0.5; // 0.5px 抗锯齿余量
+  const breatheMax = 1 + breatheAmp; // sin 上界 1；下界只缩短，不影响越界
+  let fitScale = 1;
+  for (const s of skeleton) {
+    const dMax = s.depth > 0 ? Math.max(width, height) * 0.02 * (s.depth + 1) : 0;
+    const extent = dMax + s.len * breatheMax + s.wobble;
+    if (extent > R_MAX) fitScale = Math.min(fitScale, R_MAX / extent);
+  }
+
   // 姿态：旋转 + 分层呼吸（t 只进表达式）
   for (const s of skeleton) {
     const breathe = 1 + breatheAmp * Math.sin(Math.PI * 2 * (t + s.phase));
     const a = s.angle + rotation;
-    const d = Math.max(width, height) * 0.02 * (s.depth + 1); // 层间外推距离
+    const d = Math.max(width, height) * 0.02 * (s.depth + 1) * fitScale; // 层间外推距离
     const px = cx + Math.cos(a) * d * (s.depth > 0 ? 1 : 0);
     const py = cy + Math.sin(a) * d * (s.depth > 0 ? 1 : 0);
     ir.push({
       op: "polygon",
-      points: petalPolygon(px, py, a, s.len * breathe, s.wid * breathe, s.wobble),
+      points: petalPolygon(px, py, a, s.len * breathe * fitScale, s.wid * breathe * fitScale, s.wobble * fitScale),
       fill: s.color,
       opacity: s.opacity,
     });
