@@ -8,6 +8,17 @@
  */
 import { createHash } from "node:crypto";
 
+const TEXT_ASSET = /\.(html|js|mjs|json|webmanifest|css|txt)$/i;
+
+/**
+ * 文本资产先规范化成 LF 再哈希：Git 的 core.autocrlf 会让同一提交在不同检出/平台上
+ * 呈现不同行尾，直接哈希原始字节会让缓存名依赖环境（构建时与测试/CI 不一致）。
+ * 二进制（图标）保持原样。
+ */
+function canonicalBytes(path, bytes) {
+  return TEXT_ASSET.test(path) ? Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"), "utf8") : bytes;
+}
+
 /**
  * @param {{path: string, bytes: Buffer|string}[]} files 预缓存资产（顺序无关，内部按 path 排序）
  * @returns {string} 形如 "genart-pwa-1a2b3c4d"
@@ -17,7 +28,7 @@ export function pwaCacheName(files) {
   for (const f of [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
     h.update(f.path);
     h.update("\0");
-    h.update(f.bytes);
+    h.update(canonicalBytes(f.path, f.bytes));
     h.update("\0");
   }
   return `genart-pwa-${h.digest("hex").slice(0, 8)}`;
