@@ -5,10 +5,15 @@
 import { Resvg } from "@resvg/resvg-js";
 import { createCanvas } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { mulberry32, range } from "../src/prng.js";
 import { renderSVG } from "../src/renderers/svg.js";
 import { renderCanvas } from "../src/renderers/canvas.js";
 import { sampleCompare } from "../src/gates.js";
+
+// 产物固定写仓库 examples/：不依赖 cwd（从 tools/ 或任意目录运行都不该 ENOENT/写错位置）
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const W = 400;
 const H = 400;
@@ -100,5 +105,5 @@ octx.drawImage(diffCanvas, W * scale * 2, 0, W * scale, H * scale);
 const cmp = sampleCompare(svgPix, canvasPix, { width: W, height: H, stride: 4, maxDelta: 24 });
 console.log(`stride4: ${cmp.mismatched}/${cmp.samples} = ${(cmp.rate * 100).toFixed(2)}%  逐像素不一致: ${mismatches}/${W * H}`);
 
-writeFileSync("examples/diagnose-triptych.png", await out.encode("png"));
+writeFileSync(join(ROOT, "examples", "diagnose-triptych.png"), await out.encode("png"));
 console.log("产物: examples/diagnose-triptych.png（左 SVG / 中 Canvas / 右 diff，红=不一致）");

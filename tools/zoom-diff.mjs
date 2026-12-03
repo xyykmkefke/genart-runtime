@@ -5,10 +5,15 @@
 import { Resvg } from "@resvg/resvg-js";
 import { createCanvas } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildPackage } from "../src/package.js";
 import { generate } from "../src/algorithms/flow-field.js";
 import { renderSVG } from "../src/renderers/svg.js";
 import { renderCanvas } from "../src/renderers/canvas.js";
+
+// 产物固定写仓库 examples/：不依赖 cwd（从 tools/ 或任意目录运行都不该 ENOENT/写错位置）
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const W = 800;
 const pack = buildPackage({
@@ -92,5 +97,5 @@ for (let y = 0; y < R * 2; y++) {
 dctx.putImageData(dimg, 0, 0);
 octx.drawImage(dcan, 0, size * 2 + 20, size, size);
 
-writeFileSync("examples/zoom-diff.png", await out.encode("png"));
+writeFileSync(join(ROOT, "examples", "zoom-diff.png"), await out.encode("png"));
 console.log(`产物: examples/zoom-diff.png  上=SVG  中=Canvas  下=差异(白=大差异)  区域=(${best.x - R},${best.y - R})±${R}`);
