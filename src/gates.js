@@ -30,6 +30,12 @@ export function exactCompare(a, b) {
  */
 export function boxBlurRGBA(pixels, width, height, radius) {
   if (!Number.isInteger(radius) || radius < 1) throw new Error("radius 必须是 ≥1 的整数");
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+    throw new Error(`boxBlurRGBA: width/height 必须是正整数，收到 ${JSON.stringify({ width, height })}`);
+  }
+  if (!pixels || pixels.length !== width * height * 4) {
+    throw new Error(`boxBlurRGBA: 像素缓冲长度必须是 ${width}×${height}×4，收到 ${pixels?.length}`);
+  }
   const tmp = new Float64Array(width * height * 4);
   const out = new Uint8Array(width * height * 4);
   const win = radius * 2 + 1;
@@ -79,6 +85,13 @@ export function boxBlurRGBA(pixels, width, height, radius) {
  * @returns {{samples:number, mismatched:number, rate:number, maxSeen:number}}
  */
 export function sampleCompare(a, b, { width, height, stride = 4, maxDelta = 24 } = {}) {
+  // stride=0 会让下面的 for 原地死循环；负数/非整数会静默产生 0 个采样（rate=NaN）。
+  if (!Number.isInteger(stride) || stride < 1) {
+    throw new Error(`sampleCompare: stride 必须是 ≥1 的整数，收到 ${JSON.stringify(stride)}`);
+  }
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+    throw new Error(`sampleCompare: width/height 必须是正整数，收到 ${JSON.stringify({ width, height })}`);
+  }
   if (a.length !== b.length) throw new Error(`像素缓冲尺寸不一致: ${a.length} vs ${b.length}`);
   if (a.length !== width * height * 4) throw new Error(`缓冲长度与 width/height 不匹配`);
   let samples = 0;
@@ -191,6 +204,13 @@ export function checkContrast(ir, { floor = 1.2, coverageThreshold = 0.6, strong
  * 容差 aaTolerance 吸收抗锯齿采样边缘（0.5px）。
  */
 export function checkBounds(ir, { width, height, aaTolerance = 0.5 } = {}) {
+  // 漏传/传错 render 时所有比较都会对上 undefined/NaN → 静默 ok:true（G6 假阴性）。
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`checkBounds: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
+  }
+  if (!Number.isFinite(aaTolerance) || aaTolerance < 0) {
+    throw new Error(`checkBounds: aaTolerance 必须是非负数，收到 ${JSON.stringify(aaTolerance)}`);
+  }
   const violations = [];
   // 墨迹从顶点向外延伸 margin（描边半宽），所以顶点允许区间要按 margin 收缩：
   // x ∈ [margin - aaTol, width - margin + aaTol]
