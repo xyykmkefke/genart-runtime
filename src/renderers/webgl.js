@@ -237,10 +237,17 @@ function circleToTris(cx, cy, r, segs = 64) {
  * @param {{width: number, height: number}} render IR 逻辑尺寸（与 svg/canvas 同参）
  * @returns {Uint8Array} RGBA 像素（行 0 = 顶部，尺寸 = ctx.width × ctx.height）
  */
-export function renderWebGL(ir, ctx, render) {
+export function renderWebGL(ir, ctx, render = {}) {
+  // 渲染器是公开 API：ctx/render 漏传时旧实现抛 destructure TypeError，错误看不出调用参数。
+  if (!ctx || !ctx.gl) {
+    throw new Error("renderWebGL: ctx 必须是 createGLContext 的返回值（含 gl）");
+  }
   const { gl } = ctx;
   const { width: fbW, height: fbH } = ctx;
   const { width: irW, height: irH } = render;
+  if (!Number.isFinite(irW) || !Number.isFinite(irH) || irW <= 0 || irH <= 0) {
+    throw new Error(`renderWebGL: render.width/height 必须是正数，收到 ${JSON.stringify({ width: irW, height: irH })}`);
+  }
 
   const vs = compile(gl, gl.VERTEX_SHADER, VS_SRC);
   const fs = compile(gl, gl.FRAGMENT_SHADER, FS_SRC);

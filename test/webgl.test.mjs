@@ -123,6 +123,15 @@ test("triangulate：正方形/凹多边形/退化输入", () => {
   assert.deepEqual(triangulate([{ x: 0, y: 0 }, { x: 1, y: 1 }]), []);
 });
 
+test("renderWebGL 输入校验：缺 ctx/render 报明确错误而非 TypeError", () => {
+  // 回归：缺 render → destructure width of render；缺 ctx → destructure gl of ctx。
+  const ir = [{ op: "circle", cx: 5, cy: 5, r: 2, fill: "#101010" }];
+  assert.throws(() => renderWebGL(ir, undefined, { width: 10, height: 10 }), /renderWebGL.*ctx/);
+  const { gl } = fakeGL();
+  assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, undefined), /renderWebGL.*render/);
+  assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, { width: 0, height: 10 }), /renderWebGL.*render/);
+});
+
 test("downsample2x：均匀色块 2×2 平均后保持", () => {
   const w = 4;
   const src = new Uint8Array(8 * 8 * 4);
