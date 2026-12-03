@@ -81,7 +81,10 @@ export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", p
     format: FORMAT,
     id: `urn:art:${algo.ALGORITHM.id.replace(/[^a-z0-9]/g, "")}-${seed}`,
     seed,
-    algorithm: { ...algo.ALGORITHM },
+    // 只写 spec/genart-1.schema.json 允许的 {id, version}：算法模块的 ALGORITHM 可以带
+    // 展示名等元数据，但它们是运行时元数据，不能进包（schema additionalProperties:false，
+    // 且 algorithm 参与指纹——写进去会让作品包过不了自家 schema）。
+    algorithm: { id: algo.ALGORITHM.id, version: algo.ALGORITHM.version },
     params: cleanParams,
     render: { target: render.target, width: render.width, height: render.height },
   };

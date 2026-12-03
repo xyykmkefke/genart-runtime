@@ -83,3 +83,32 @@ test("tools/validate-package.mjs：示例包全过、篡改包被抓（端到端
   }
   assert.ok(failed, "指纹不匹配的包必须让 CLI 退出码非 0");
 });
+
+test("schema：全部已注册算法的作品包都能通过（骨架/动画回归）", () => {
+  // 回归：buildPackage 曾把 ALGORITHM 里的 name/schema 元数据整包展开进 pack.algorithm，
+  // 导致 skeleton-flat / skeleton-combo 的作品包违反 additionalProperties:false，
+  // tools/validate-package.mjs 对自带示例包报 FAIL。这里有 10 个算法的覆盖。
+  const cat = JSON.parse(readFileSync(join(ROOT, "examples/skeletons/cat.json"), "utf8"));
+  const bot = JSON.parse(readFileSync(join(ROOT, "examples/skeletons/bot.json"), "utf8"));
+  const cases = [
+    ["radial-petals", {}, undefined],
+    ["flow-field", {}, undefined],
+    ["packed-circles", {}, undefined],
+    ["mosaic-tiles", {}, undefined],
+    ["wave-lines", {}, undefined],
+    ["voronoi-shards", {}, undefined],
+    ["bezier-ribbons", {}, undefined],
+    ["orbit-petals", {}, { fps: 30, frames: 120 }],
+    ["skeleton-flat", { skeleton: cat }, undefined],
+    ["skeleton-combo", { skeletons: [cat, bot] }, undefined],
+  ];
+  for (const [algorithm, params, animation] of cases) {
+    const pack = JSON.parse(
+      canonicalJSON(
+        buildPackage({ algorithm, seed: 42, params, render: { target: "svg", width: 200, height: 200 }, animation })
+      )
+    );
+    assert.equal(validate(pack), true, `${algorithm}: ${JSON.stringify(validate.errors)}`);
+    assert.deepEqual(Object.keys(pack.algorithm).sort(), ["id", "version"], `${algorithm} 的 algorithm 只应含 id/version`);
+  }
+});
