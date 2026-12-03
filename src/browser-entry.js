@@ -22,7 +22,9 @@ export function rerollPack(pack, seed) {
     algorithm: pack.algorithm.id,
     seed,
     params: pack.params,
-    render: { target: "svg", width: pack.render.width, height: pack.render.height },
+    // 重摇只换 seed：render.target 是作品包声明的一部分（进指纹），不能被静默改写成 svg，
+    // 否则 canvas/webgl 包重摇后导出的 .art.json 与原始声明不一致。
+    render: { target: pack.render.target, width: pack.render.width, height: pack.render.height },
     animation: pack.animation,
   });
   return fresh;

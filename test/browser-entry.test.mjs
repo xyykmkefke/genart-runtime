@@ -1,0 +1,43 @@
+/**
+ * 浏览器入口的纯函数测试（不触碰 DOM）：重摇种子必须只换 seed。
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { buildPackage } from "../src/package.js";
+import { rerollPack } from "../src/browser-entry.js";
+
+test("rerollPack 保留 render.target：重摇不静默改写 canvas/webgl 包声明", () => {
+  // 回归：旧实现把 target 硬写成 "svg"，canvas/webgl 包重摇后导出的 .art.json
+  // 声明与实际不符，且指纹按被改写的 target 计算。
+  for (const target of ["svg", "canvas", "webgl"]) {
+    const pack = buildPackage({
+      algorithm: "radial-petals",
+      seed: 1,
+      params: {},
+      render: { target, width: 320, height: 240 },
+    });
+    const next = rerollPack(pack, 2);
+    assert.equal(next.render.target, target, `target 被改写: ${next.render.target}`);
+    assert.equal(next.render.width, 320);
+    assert.equal(next.render.height, 240);
+    assert.equal(next.seed, 2);
+    assert.notEqual(next.fingerprint, pack.fingerprint);
+  }
+});
+
+test("rerollPack 保留参数与动画声明，同 seed 重摇逐字节一致", () => {
+  const pack = buildPackage({
+    algorithm: "orbit-petals",
+    seed: 42,
+    params: { petals: 12, layers: 3, breatheAmp: 0.1 },
+    render: { target: "canvas", width: 400, height: 400 },
+    animation: { fps: 24, frames: 72 },
+  });
+  const same = rerollPack(pack, 42);
+  assert.deepEqual(same, pack);
+  const next = rerollPack(pack, 43);
+  assert.deepEqual(next.params, pack.params);
+  assert.deepEqual(next.animation, pack.animation);
+  assert.equal(next.algorithm.id, pack.algorithm.id);
+});
