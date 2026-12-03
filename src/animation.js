@@ -16,7 +16,21 @@ import { validateIR } from "./ir.js";
  * @param {number} t 循环相位（任意实数，自动归一到 [0,1)）；静态包忽略
  * @param {{width:number,height:number}} render 逻辑尺寸（默认 pack.render）
  */
-export function renderFrame(pack, t, render = pack.render) {
+export function renderFrame(pack, t, render = pack?.render) {
+  // 包可能来自手改 .art.json：残缺字段必须报「哪个字段不对」，而不是让 generate
+  // 解构 undefined 抛 TypeError、或把 params 缺省一路带到调色板查找才报错。
+  if (!pack || typeof pack !== "object") {
+    throw new Error("renderFrame: pack 必须是对象");
+  }
+  if (!pack.algorithm || typeof pack.algorithm.id !== "string") {
+    throw new Error("renderFrame: 缺少 algorithm.id");
+  }
+  if (!pack.params || typeof pack.params !== "object" || Array.isArray(pack.params)) {
+    throw new Error("renderFrame: pack.params 必须是对象");
+  }
+  if (!render || typeof render !== "object" || !Number.isInteger(render.width) || !Number.isInteger(render.height) || render.width <= 0 || render.height <= 0) {
+    throw new Error(`renderFrame: render 必须是 {width,height} 正整数，收到 ${JSON.stringify(render)}`);
+  }
   const algo = getAlgorithm(pack.algorithm.id);
   if (pack.animation !== undefined) {
     if (typeof algo.generateFrame !== "function") {
