@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { buildPackage } from "../src/package.js";
-import { rerollPack } from "../src/browser-entry.js";
+import { rerollPack, exportFileBase } from "../src/browser-entry.js";
 
 test("rerollPack 保留 render.target：重摇不静默改写 canvas/webgl 包声明", () => {
   // 回归：旧实现把 target 硬写成 "svg"，canvas/webgl 包重摇后导出的 .art.json
@@ -40,4 +40,26 @@ test("rerollPack 保留参数与动画声明，同 seed 重摇逐字节一致", 
   assert.deepEqual(next.params, pack.params);
   assert.deepEqual(next.animation, pack.animation);
   assert.equal(next.algorithm.id, pack.algorithm.id);
+});
+
+test("exportFileBase：同算法同 seed 不同参数不再同名（导出文件名碰撞回归）", () => {
+  // 回归：id = 算法 + seed，不含参数；curated 里 skeleton-flat seed 42 有 9 件同 id
+  // 作品，导出 JSON/SVG/PNG 会互相覆盖。文件名必须再带指纹短哈希。
+  const mk = (symmetry) =>
+    buildPackage({
+      algorithm: "radial-petals",
+      seed: 42,
+      params: { symmetry },
+      render: { target: "svg", width: 100, height: 100 },
+    });
+  const a = mk(8);
+  const b = mk(12);
+  assert.equal(a.id, b.id, "构造前提：id 不含参数");
+  assert.notEqual(a.fingerprint, b.fingerprint);
+  const fa = exportFileBase(a);
+  const fb = exportFileBase(b);
+  assert.notEqual(fa, fb, "同 id 不同指纹必须得到不同文件名");
+  assert.match(fa, /^urn-art-radialpetals-42-[0-9a-f]{8}$/);
+  // 无指纹时退回 id（并对冒号做替换）
+  assert.equal(exportFileBase({ id: "x:y" }), "x-y");
 });
