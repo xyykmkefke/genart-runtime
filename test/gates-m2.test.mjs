@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkContrast, checkBounds, checkVersionCompat, contrastRatio, relativeLuminance } from "../src/gates.js";
+import { checkContrast, checkBounds, checkVersionCompat, contrastRatio, relativeLuminance, boxBlurRGBA, sampleCompare } from "../src/gates.js";
 import { buildPackage, fingerprintOf } from "../src/package.js";
 import { getAlgorithm } from "../src/algorithms/index.js";
 
@@ -104,4 +104,21 @@ test("G7 负例：超前主版本 / 坏版本号必须被筛掉", () => {
   assert.equal(checkVersionCompat(future, "1.0.0").ok, false);
   const junk = { ...pack, algorithm: { ...pack.algorithm, version: "not-semver" } };
   assert.equal(checkVersionCompat(junk, "1.0.0").ok, false);
+});
+
+test("门禁原语输入校验：坏 render/短缓冲/stride 0 必须抛错而不是静默通过或挂起", () => {
+  // 回归：checkBounds(ir,{}) 旧实现 ok:true（G6 假阴性）；boxBlurRGBA 短缓冲越界读成 0；
+  // sampleCompare stride=0 原地死循环（实测 timeout 3s 被杀）。
+  const bg = { op: "polygon", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }], fill: "#101418" };
+  const outside = { op: "circle", cx: 150, cy: 50, r: 10, fill: "#5aa9e6" };
+  assert.throws(() => checkBounds([bg, outside], {}), /width\/height/);
+  assert.throws(() => checkBounds([bg], { width: 0, height: 100 }), /width\/height/);
+  assert.throws(() => checkBounds([bg], { width: 100, height: 100, aaTolerance: -1 }), /aaTolerance/);
+  assert.throws(() => boxBlurRGBA(new Uint8Array(12), 4, 4, 1), /像素缓冲长度/);
+  assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), { width: 2, height: 2, stride: 0 }), /stride/);
+  assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), { width: 2, height: 2, stride: -2 }), /stride/);
+  // 合法入参仍然工作
+  assert.equal(checkBounds([bg], { width: 100, height: 100 }).ok, true);
+  assert.equal(boxBlurRGBA(new Uint8Array(64), 4, 4, 1).length, 64);
+  assert.ok(sampleCompare(new Uint8Array(16), new Uint8Array(16), { width: 2, height: 2, stride: 1 }).samples > 0);
 });
