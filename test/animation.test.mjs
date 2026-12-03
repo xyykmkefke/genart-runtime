@@ -96,6 +96,18 @@ test("renderFrame 组合矩阵：动画包走 generateFrame、静态包走 gener
   assert.equal(verifyPackage(bad).ok, false);
 });
 
+test("renderFrame 相位校验：NaN/Infinity 报 t 本身，而不是 IR 指令", () => {
+  // 回归：NaN % 1 仍是 NaN，旧实现会一路生成 NaN 坐标，最后只在 validateIR 报
+  // 「指令 #0 cx 必须是有限数字」，完全看不出是调用方传错了相位。
+  const pack = mkPack();
+  for (const t of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => renderFrame(pack, t), /相位 t 必须是有限数/, `t=${t}`);
+  }
+  // 有限数（含越界与负数）仍正常归一
+  assert.doesNotThrow(() => renderFrame(pack, 2.25));
+  assert.doesNotThrow(() => renderFrame(pack, -0.6));
+});
+
 test("animation 纳入指纹：fps 变化改指纹；静态包指纹向后兼容", () => {
   const base = {
     seed: 42,

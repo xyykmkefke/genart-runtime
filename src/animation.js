@@ -22,6 +22,11 @@ export function renderFrame(pack, t, render = pack.render) {
     if (typeof algo.generateFrame !== "function") {
       throw new Error(`算法 "${pack.algorithm.id}" 未实现 generateFrame，无法渲染动画包`);
     }
+    // 先验相位：NaN/Infinity 取模后仍是 NaN，会让 generateFrame 产出 NaN 坐标，
+    // 最终只在 validateIR 报「指令 #0 cx 不是有限数」——错误指向 IR 而非调用参数。
+    if (!Number.isFinite(t)) {
+      throw new Error(`renderFrame 的相位 t 必须是有限数，收到 ${JSON.stringify(t)}`);
+    }
     const tt = ((t % 1) + 1) % 1;
     const ir = algo.generateFrame(pack, tt, render);
     validateIR(ir, render);
