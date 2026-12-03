@@ -90,7 +90,17 @@ const manifest = {
 writeFileSync(join(PWA, "manifest.webmanifest"), JSON.stringify(manifest, null, 2));
 
 // 5. index.html（画廊 + 实验室参数面板；结构复用单文件画廊样式）
-const algoOptions = ALGORITHM_IDS.map((id) => {
+// 实验室只能提供 palette/seed：凡 validateParams 在不给额外参数时会抛的算法（skeleton-
+// flat/combo 需要骨架数据）都不能进下拉，否则选中/重摇必然只得到参数错误。
+const LAB_ALGORITHM_IDS = ALGORITHM_IDS.filter((id) => {
+  try {
+    getAlgorithm(id).validateParams({ palette: "dorian" });
+    return true;
+  } catch {
+    return false;
+  }
+});
+const algoOptions = LAB_ALGORITHM_IDS.map((id) => {
   const names = {
     "radial-petals": "放射花瓣",
     "flow-field": "流场",
