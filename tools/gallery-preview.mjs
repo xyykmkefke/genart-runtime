@@ -16,7 +16,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(ROOT, "dist", "gallery.html"), "utf8");
 
 // 抽取 window.__GENART_PACKAGES__ = [...] 的 JSON
-const m = /window\.__GENART_PACKAGES__ = (\[.*?\]);\n<\/script>/s.exec(html);
+// 行尾容忍 CRLF：dist/gallery.html 在仓库里以 CRLF 存储（构建时按文件写回），
+// 只认 \n 会让 Windows 检出后的校验直接误报「产物损坏」。
+const m = /window\.__GENART_PACKAGES__ = (\[.*?\]);\r?\n<\/script>/s.exec(html);
 if (!m) throw new Error("gallery.html 中未找到内嵌作品包——构建产物可能损坏");
 const packs = JSON.parse(m[1]);
 console.log(`内嵌作品包: ${packs.length} 个`);
