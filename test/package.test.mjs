@@ -59,6 +59,33 @@ test("未知 params 字段报错（不静默吞掉）", () => {
   assert.throws(() => buildPackage({ ...baseSpec(), params: { symmetry: 8, layers: 3, palette: "dorian", extra: 1 } }));
 });
 
+test("verifyPackage 拒绝 schema 级非法字段（类型/范围），不只查字段存在", () => {
+  // 回归：旧实现只查必需字段存在 + 指纹；seed 字符串、width 0、target png 等
+  // 只要指纹自洽就 ok:true，随后渲染会静默降级或 NaN。
+  const tamper = (fn) => {
+    const p = JSON.parse(canonicalJSON(buildPackage(baseSpec())));
+    fn(p);
+    p.fingerprint = fingerprintOf(p); // 保证专测类型/范围，而不是指纹
+    return verifyPackage(p);
+  };
+  const cases = [
+    ["seed 字符串", (p) => { p.seed = "42"; }, /seed/],
+    ["seed 超 32 位", (p) => { p.seed = 2 ** 32; }, /seed/],
+    ["width 0", (p) => { p.render.width = 0; }, /render\.width/],
+    ["width 字符串", (p) => { p.render.width = "800"; }, /render\.width/],
+    ["target 非法", (p) => { p.render.target = "png"; }, /render\.target/],
+    ["algorithm 缺 version", (p) => { delete p.algorithm.version; }, /algorithm\.version/],
+    ["params 非对象", (p) => { p.params = []; }, /params/],
+  ];
+  for (const [name, fn, re] of cases) {
+    const r = tamper(fn);
+    assert.equal(r.ok, false, `${name} 必须被拒绝`);
+    assert.ok(r.errors.some((e) => re.test(e)), `${name} 的错误应指向字段: ${r.errors.join("; ")}`);
+  }
+  // 合法包仍然通过
+  assert.deepEqual(verifyPackage(buildPackage(baseSpec())), { ok: true, errors: [] });
+});
+
 test("缺省 params 自动补默认值并写进包", () => {
   const pack = buildPackage({ seed: 1, params: {}, render: { target: "svg", width: 400, height: 400 } });
   assert.deepEqual(pack.params, { symmetry: 8, layers: 5, palette: "dorian" });

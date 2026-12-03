@@ -107,6 +107,36 @@ export function verifyPackage(pack) {
   }
   if (errors.length > 0) return { ok: false, errors };
 
+  // 字段存在不等于可渲染：类型/范围必须与 spec/genart-1.schema.json 对齐，否则
+  // G2 会放行"指纹自洽但渲染必崩/静默降级"的包（seed 字符串会被 PRNG >>>0 变 0）。
+  if (!Number.isInteger(pack.seed) || pack.seed < 0 || pack.seed > 0xffffffff) {
+    errors.push(`seed 必须是 [0, 4294967295] 内的整数，收到 ${JSON.stringify(pack.seed)}`);
+  }
+  const alg = pack.algorithm;
+  if (!alg || typeof alg !== "object" || typeof alg.id !== "string" || alg.id.length === 0) {
+    errors.push(`algorithm.id 必须是非空字符串，收到 ${JSON.stringify(alg?.id)}`);
+  }
+  if (!alg || typeof alg.version !== "string" || !/^\d+\.\d+\.\d+$/.test(alg.version)) {
+    errors.push(`algorithm.version 必须是语义化版本，收到 ${JSON.stringify(alg?.version)}`);
+  }
+  const r = pack.render;
+  if (!r || typeof r !== "object") {
+    errors.push("render 必须是对象");
+  } else {
+    if (!["svg", "canvas", "webgl"].includes(r.target)) {
+      errors.push(`render.target 必须是 svg/canvas/webgl，收到 ${JSON.stringify(r.target)}`);
+    }
+    for (const k of ["width", "height"]) {
+      if (!Number.isInteger(r[k]) || r[k] <= 0 || r[k] > 16384) {
+        errors.push(`render.${k} 必须是 [1, 16384] 内的整数，收到 ${JSON.stringify(r[k])}`);
+      }
+    }
+  }
+  if (!pack.params || typeof pack.params !== "object" || Array.isArray(pack.params)) {
+    errors.push("params 必须是对象");
+  }
+  if (errors.length > 0) return { ok: false, errors };
+
   const animCheck = validateAnimation(pack.animation);
   if (!animCheck.ok) return { ok: false, errors: animCheck.errors };
 

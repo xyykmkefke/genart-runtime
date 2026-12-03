@@ -108,6 +108,24 @@ test("renderFrame 相位校验：NaN/Infinity 报 t 本身，而不是 IR 指令
   assert.doesNotThrow(() => renderFrame(pack, -0.6));
 });
 
+test("renderFrame 包形状守卫：残缺 params/render/algorithm 报字段错误而非 TypeError", () => {
+  // 回归：旧实现直接 generate，缺 params 会抛「Cannot destructure property symmetry」，
+  // params 为字符串则报「未知调色板 undefined」，看不出是包字段坏了。
+  const base = {
+    algorithm: { id: "radial-petals" },
+    params: { symmetry: 8, layers: 5, palette: "dorian" },
+    render: { target: "svg", width: 100, height: 100 },
+  };
+  assert.throws(() => renderFrame(null, 0), /pack 必须是对象/);
+  assert.throws(() => renderFrame({ ...base, algorithm: undefined }, 0), /algorithm\.id/);
+  assert.throws(() => renderFrame({ ...base, params: undefined }, 0), /params 必须是对象/);
+  assert.throws(() => renderFrame({ ...base, params: [] }, 0), /params 必须是对象/);
+  assert.throws(() => renderFrame({ ...base, render: undefined }, 0), /render 必须是/);
+  assert.throws(() => renderFrame({ ...base, render: { width: 0, height: 100 } }, 0), /render 必须是/);
+  assert.throws(() => renderFrame({ ...base, render: { width: "100", height: 100 } }, 0), /render 必须是/);
+  assert.doesNotThrow(() => renderFrame(base, 0));
+});
+
 test("animation 纳入指纹：fps 变化改指纹；静态包指纹向后兼容", () => {
   const base = {
     seed: 42,
