@@ -374,6 +374,12 @@ writeFileSync(join(OUT, "m0-report.json"), JSON.stringify(report, null, 2));
 
 // 摘要打印（人类可读；机器读 m0-report.json）
 for (const g of report.gates) {
+  // 构建失败的样例只记录 {algorithm, seed, error}（无 gates）；这里必须单独处理，
+  // 否则摘要阶段会对 undefined 取属性抛 TypeError，把真正的失败原因吞掉。
+  if (!g.gates) {
+    console.log(`${g.algorithm} seed=${g.seed}  构建失败: ${g.error}`);
+    continue;
+  }
   const g4 = g.gates.G4_cross_renderer;
   const g4w = g.gates.G4_webgl;
   const g5 = g.gates.G5_contrast;
