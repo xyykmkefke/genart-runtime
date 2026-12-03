@@ -51,6 +51,17 @@ test("G5 混合语义：低 opacity 的前景按与背景混合后的有效色�
   assert.equal(g5.ok, false);
 });
 
+test("G5 混合上色：fill+stroke 并存时描边也要过对比度地板", () => {
+  // 回归：IR 允许 fill 与 stroke 同时存在（§6.2「至少其一」），三个渲染器都会画描边。
+  // 旧实现用 inst.fill ?? inst.stroke 只查 fill，"可见填充 + 背景色描边" 会隐身通过 G5。
+  const g5 = checkContrast([BG, { op: "circle", cx: 50, cy: 50, r: 20, fill: "#5aa9e6", stroke: "#101418", stroke_width: 2 }]);
+  assert.equal(g5.ok, false, "描边=背景色必须被地板抓住");
+  assert.equal(g5.floorOk, false);
+  assert.equal(g5.total, 2, "fill 与 stroke 应各计一次");
+  assert.equal(g5.minRatio, 1);
+  assert.equal(g5.worstColor, "#101418");
+});
+
 test("G6 正例：三算法好作品的 IR 必须全过", () => {
   for (const [algo, params] of [
     ["radial-petals", { symmetry: 16, layers: 2 }],

@@ -151,18 +151,21 @@ export function checkContrast(ir, { floor = 1.2, coverageThreshold = 0.6, strong
   let total = 0;
   for (let i = 1; i < ir.length; i++) {
     const inst = ir[i];
-    const fg = inst.fill ?? inst.stroke;
-    if (fg === undefined) continue;
     const a = inst.opacity === undefined ? 1 : inst.opacity;
-    const fb = hexToRgbBytes(fg);
-    const bb = hexToRgbBytes(bg);
-    const effective = rgbBytesToHex(fb.map((v, j) => v * a + bb[j] * (1 - a)));
-    const ratio = contrastRatio(effective, bg);
-    total++;
-    if (ratio >= strongRatio) strongCount++;
-    if (ratio < minRatio) {
-      minRatio = ratio;
-      worstColor = fg;
+    // IR 允许 fill 与 stroke 同时存在（§6.2「至少其一」），三个渲染器也都会各画一遍；
+    // 只查 fill 会让"描边=背景色"的隐身元素通过地板。两种颜色都要按同一口径评估。
+    for (const fg of [inst.fill, inst.stroke]) {
+      if (fg === undefined) continue;
+      const fb = hexToRgbBytes(fg);
+      const bb = hexToRgbBytes(bg);
+      const effective = rgbBytesToHex(fb.map((v, j) => v * a + bb[j] * (1 - a)));
+      const ratio = contrastRatio(effective, bg);
+      total++;
+      if (ratio >= strongRatio) strongCount++;
+      if (ratio < minRatio) {
+        minRatio = ratio;
+        worstColor = fg;
+      }
     }
   }
   const strongShare = total === 0 ? 0 : strongCount / total;
