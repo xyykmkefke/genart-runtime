@@ -172,9 +172,11 @@ function pathToPolyline(segments, qSegs = 12) {
 /**
  * 把 stroke 折线转换为三角顶点（段四边形 + 关节圆扇）。
  * - 关节一律画圆扇（round join 近似，8 段）；
- * - linecap：butt 端点无扇；round 端点加扇；square 端点沿切向延伸半宽后平头。
+ * - linecap：butt 端点无扇；round 端点加扇；square 端点沿切向延伸半宽后平头；
+ * - closed：闭合描边（path.closed 或 polygon 描边）补上末点→首点一段，
+ *   且首尾都是关节而非端帽（与 Canvas/SVG 闭合路径语义一致）。
  */
-function strokeToTris(pts, strokeWidth, linecap = "butt") {
+function strokeToTris(pts, strokeWidth, linecap = "butt", closed = false) {
   const tris = [];
   const half = strokeWidth / 2;
   if (pts.length < 2) return tris;
@@ -185,9 +187,9 @@ function strokeToTris(pts, strokeWidth, linecap = "butt") {
       tris.push({ x: cx, y: cy }, { x: cx + half * Math.cos(a0), y: cy + half * Math.sin(a0) }, { x: cx + half * Math.cos(a1), y: cy + half * Math.sin(a1) });
     }
   };
-  // square 帽：首尾沿切向延伸半宽（延伸端为平头）
-  let work = pts;
-  if (linecap === "square") {
+  // 闭合描边：补末点→首点一段（首尾变成关节）
+  let work = closed && pts.length >= 3 ? [...pts, pts[0]] : pts;
+  if (!closed && linecap === "square") {
     const ext = (p, q) => {
       const dx = q.x - p.x;
       const dy = q.y - p.y;
@@ -208,9 +210,9 @@ function strokeToTris(pts, strokeWidth, linecap = "butt") {
     tris.push({ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }, { x: q.x - nx, y: q.y - ny });
     tris.push({ x: p.x + nx, y: p.y + ny }, { x: q.x - nx, y: q.y - ny }, { x: q.x + nx, y: q.y + ny });
   }
-  // 关节圆（round join）+ 端点圆帽（仅 round cap）
+  // 关节圆（round join）+ 端点圆帽（仅 round cap）；闭合描边没有端点
   for (let i = 0; i < work.length; i++) {
-    if ((i === 0 || i === work.length - 1) && linecap !== "round") continue;
+    if (!closed && (i === 0 || i === work.length - 1) && linecap !== "round") continue;
     addFan(work[i].x, work[i].y);
   }
   return tris;
@@ -287,44 +289,49 @@ export function renderWebGL(ir, ctx, render) {
   ];
 
   for (const inst of ir) {
-    let tris = [];
-    let color = null;
-    let alpha = inst.opacity === undefined ? 1 : inst.opacity;
-    if (inst.fill !== undefined) color = hexToRgbFloat(inst.fill);
-    else if (inst.stroke !== undefined) color = hexToRgbFloat(inst.stroke);
-    if (!color) continue;
+    const alpha = inst.opacity === undefined ? 1 : inst.opacity;
 
-    if (inst.op === "circle" && inst.fill !== undefined) {
-      tris = circleToTris(inst.cx, inst.cy, inst.r);
-    } else if (inst.op === "polygon") {
-      tris = triangulate(inst.points);
-    } else if (inst.op === "path" && inst.fill !== undefined) {
-      tris = triangulate(pathToPolyline(inst.segments));
-    } else if (inst.op === "path" && inst.stroke !== undefined) {
-      tris = strokeToTris(pathToPolyline(inst.segments), inst.stroke_width, inst.linecap);
-    } else if (inst.op === "circle" && inst.stroke !== undefined) {
-      // 描边圆：环带近似（外半径 r+w/2，内半径 r-w/2）
-      tris = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
+    // fill 与 stroke 是两条独立的涂色路径：IR 允许同一指令同时带两者
+    // （ir/1：fill 与 stroke 至少其一，不是二选一），SVG/Canvas 都会各画一遍。
+    // 旧实现按 "fill 优先" 二选一：stroke-only 的 polygon 被三角化成实心填充、
+    // fill+stroke 的指令丢掉描边——与另两个渲染器分叉。现按语义分成两遍。
+    if (inst.fill !== undefined) {
+      const color = hexToRgbFloat(inst.fill);
+      let fillTris = [];
+      if (inst.op === "circle") fillTris = circleToTris(inst.cx, inst.cy, inst.r);
+      else if (inst.op === "polygon") fillTris = triangulate(inst.points);
+      else if (inst.op === "path") fillTris = triangulate(pathToPolyline(inst.segments));
+      if (fillTris.length > 0) drawTris(fillTris, color, alpha);
     }
-    if (tris.length === 0) continue;
 
-    if (inst.op === "path" && inst.stroke !== undefined) {
+    if (inst.stroke !== undefined) {
+      const color = hexToRgbFloat(inst.stroke);
+      if (inst.op === "circle") {
+        // 描边圆：环带三角互不重叠，直接混合即元素级语义
+        const ring = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
+        if (ring.length > 0) drawTris(ring, color, alpha);
+        continue;
+      }
+      const strokeTris =
+        inst.op === "polygon"
+          ? strokeToTris(inst.points, inst.stroke_width, "butt", true)
+          : inst.op === "path"
+            ? strokeToTris(pathToPolyline(inst.segments), inst.stroke_width, inst.linecap, inst.closed === true)
+            : [];
+      if (strokeTris.length === 0) continue;
       // 描边元素：三角化几何自重叠（关节扇叠四边形、弯折内侧重叠），
       // 直接混合会重复涂 alpha。两遍法：① 关颜色写覆盖掩码；② 全屏四边形单次合成。
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.ALWAYS, 1, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       gl.colorMask(false, false, false, false);
-      drawTris(tris, color, 1.0);
+      drawTris(strokeTris, color, 1.0);
       gl.colorMask(true, true, true, true);
       gl.stencilFunc(gl.EQUAL, 1, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
       drawTris(FULLSCREEN_QUAD, color, alpha);
       gl.disable(gl.STENCIL_TEST);
       gl.clear(gl.STENCIL_BUFFER_BIT);
-    } else {
-      // 非描边元素：三角化本身不自重叠（耳切/扇形/环带），直接混合即元素级语义
-      drawTris(tris, color, alpha);
     }
   }
 

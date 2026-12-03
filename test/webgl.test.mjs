@@ -3,8 +3,109 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { triangulate, downsample2x } from "../src/renderers/webgl.js";
+import { triangulate, downsample2x, renderWebGL } from "../src/renderers/webgl.js";
 import { checkContrast } from "../src/gates.js";
+
+/**
+ * 最小 WebGL 桩：只实现 renderWebGL 用到的 API，记录每次 drawArrays 的顶点数与
+ * 上传的顶点缓冲。headless-gl 在 Windows dev 机不可用（ERR_DLOPEN_FAILED），
+ * 但"填充/描边各画一遍"的调度语义无需真实 GPU 就能断言。
+ */
+function fakeGL() {
+  const draws = [];
+  let lastVerts = null;
+  const gl = {
+    VERTEX_SHADER: 1,
+    FRAGMENT_SHADER: 2,
+    LINK_STATUS: 3,
+    COMPILE_STATUS: 4,
+    ARRAY_BUFFER: 5,
+    STATIC_DRAW: 6,
+    TRIANGLES: 7,
+    FLOAT: 8,
+    COLOR_BUFFER_BIT: 9,
+    STENCIL_BUFFER_BIT: 10,
+    STENCIL_TEST: 11,
+    ALWAYS: 12,
+    EQUAL: 13,
+    KEEP: 14,
+    REPLACE: 15,
+    SRC_ALPHA: 16,
+    ONE_MINUS_SRC_ALPHA: 17,
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    getShaderParameter: () => true,
+    getShaderInfoLog: () => "",
+    createProgram: () => ({}),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: () => true,
+    getProgramInfoLog: () => "",
+    useProgram() {},
+    createBuffer: () => ({}),
+    bindBuffer() {},
+    getAttribLocation: () => 0,
+    enableVertexAttribArray() {},
+    viewport() {},
+    enable() {},
+    disable() {},
+    blendFunc() {},
+    colorMask() {},
+    stencilFunc() {},
+    stencilOp() {},
+    clearStencil() {},
+    clear() {},
+    bufferData(_target, verts) {
+      lastVerts = verts;
+    },
+    vertexAttribPointer() {},
+    drawArrays(_mode, _first, count) {
+      draws.push({ count, verts: lastVerts });
+    },
+    readPixels(_x, _y, _w, _h, _f, _t, out) {
+      out.fill(0);
+    },
+  };
+  return { gl, draws };
+}
+
+const SQUARE = [{ x: 1, y: 1 }, { x: 9, y: 1 }, { x: 9, y: 9 }, { x: 1, y: 9 }];
+
+test("WebGL 上色契约：polygon stroke-only 走描边两遍法，不被画成实心填充", () => {
+  const { gl, draws } = fakeGL();
+  renderWebGL(
+    [{ op: "polygon", points: SQUARE, stroke: "#5aa9e6", stroke_width: 2 }],
+    { gl, width: 10, height: 10 },
+    { width: 10, height: 10 }
+  );
+  // 回归：旧实现把 polygon 无 fill 的指令按 fill 分支三角化（单次 draw，6 顶点），
+  // 描边被吞成实心。正确语义是掩码 + 全屏合成两次 draw。
+  assert.equal(draws.length, 2, `描边应两遍绘制，实际 ${draws.length}`);
+  assert.ok(draws[0].count > 6, `描边几何顶点数应多于一个四边形三角化: ${draws[0].count}`);
+});
+
+test("WebGL 上色契约：fill+stroke 同一指令两者都画", () => {
+  const { gl, draws } = fakeGL();
+  renderWebGL(
+    [{ op: "polygon", points: SQUARE, fill: "#101418", stroke: "#5aa9e6", stroke_width: 2 }],
+    { gl, width: 10, height: 10 },
+    { width: 10, height: 10 }
+  );
+  // 1 次填充 + 2 次描边（掩码 + 合成）
+  assert.equal(draws.length, 3, `fill+stroke 应绘制三次，实际 ${draws.length}`);
+});
+
+test("WebGL 上色契约：fill-only 指令保持单次绘制（不回归）", () => {
+  const { gl, draws } = fakeGL();
+  renderWebGL(
+    [{ op: "polygon", points: SQUARE, fill: "#101418" }],
+    { gl, width: 10, height: 10 },
+    { width: 10, height: 10 }
+  );
+  assert.equal(draws.length, 1);
+  assert.equal(draws[0].count, 6);
+});
 
 test("triangulate：正方形/凹多边形/退化输入", () => {
   const square = triangulate([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
