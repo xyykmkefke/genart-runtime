@@ -199,6 +199,21 @@ test("rect 骨架（house）门禁：G5/G6 全过", async () => {
   assert.ok(checkBounds(ir, RENDER).ok, "house G6");
 });
 
+test("stroke 贴边：schema 合法骨架的描边墨迹也不得越界（非 jitter 角色同样夹取）", () => {
+  // 回归：旧实现只在 whisker/line 上按半宽夹取，body/stripe/soft 贴边时端点停在 5/795
+  // 而 width=40 → G6 报 x=5 margin=20。随机合法骨架 300 例里命中 22 例。
+  const sk = {
+    canvas: { width: 800, height: 800 },
+    parts: [{ id: "edge", role: "body", width: 40, segments: [{ c: "M", x: 5, y: 400 }, { c: "L", x: 795, y: 400 }] }],
+  };
+  validateSkeleton(sk); // schema 本身合法
+  const pack = buildPackage({ algorithm: "skeleton-flat", seed: 42, params: { skeleton: sk }, render: RENDER });
+  const ir = getAlgorithm("skeleton-flat").generate(pack, pack.render);
+  validateIR(ir, RENDER);
+  const g6 = checkBounds(ir, RENDER);
+  assert.ok(g6.ok, `描边墨迹越界: ${JSON.stringify(g6.violations)}`);
+});
+
 // ————— P3b: skeleton-combo 多主体（骨架数组并排） —————
 
 import { generate as scGenerate, validateParams as scValidate } from "../src/algorithms/skeleton-combo.js";
