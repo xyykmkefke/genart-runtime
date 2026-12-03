@@ -73,20 +73,31 @@ export function downloadFile(filename, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * 导出文件名主干：id 只保证可读、不保证唯一（id = 算法 + seed，不含参数），
+ * curated 里 skeleton-flat seed 42 就有 9 件不同作品同 id，直接用 id 作文件名会互相
+ * 覆盖。拼上指纹前 8 位既保持可读又能区分。
+ */
+export function exportFileBase(pack) {
+  const id = String(pack.id ?? "art").replace(/[:]/g, "-");
+  const fp = String(pack.fingerprint ?? "").replace(/^sha256:/, "").slice(0, 8);
+  return fp ? `${id}-${fp}` : id;
+}
+
 /** 导出 .art.json（配方卡）。 */
 export function exportArtJSON(pack) {
-  downloadFile(`${pack.id.replace(/[:]/g, "-")}.art.json`, new Blob([canonicalJSON(pack)], { type: "application/json" }));
+  downloadFile(`${exportFileBase(pack)}.art.json`, new Blob([canonicalJSON(pack)], { type: "application/json" }));
 }
 
 /** 导出 SVG。 */
 export function exportSVG(pack) {
-  downloadFile(`${pack.id.replace(/[:]/g, "-")}.svg`, new Blob([renderToSVG(pack)], { type: "image/svg+xml" }));
+  downloadFile(`${exportFileBase(pack)}.svg`, new Blob([renderToSVG(pack)], { type: "image/svg+xml" }));
 }
 
 /** 导出 PNG（当前 canvas 快照）。 */
 export function exportPNG(canvas, pack) {
   canvas.toBlob((blob) => {
-    if (blob) downloadFile(`${pack.id.replace(/[:]/g, "-")}.png`, blob);
+    if (blob) downloadFile(`${exportFileBase(pack)}.png`, blob);
   }, "image/png");
 }
 
