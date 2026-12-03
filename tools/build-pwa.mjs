@@ -54,7 +54,9 @@ writeFileSync(join(PWA, "runtime.js"), js);
 
 // 2. 作品包（与画廊同一份清单）
 const packages = curatedPackages();
-const packagesJSON = JSON.stringify(packages);
+// 转义 "<"：作品包里的骨架 id 等字符串是自由文本，若含 "</script>" 会截断下面的内联
+// script 标签（内联脚本注入）。build-gallery.mjs 已这样处理，两处分发必须一致。
+const packagesJSON = JSON.stringify(packages).replace(/</g, "\\u003c");
 
 // 3. 应用图标：radial-petals 种子 42（dorian）渲染成 PNG
 {
