@@ -50,6 +50,10 @@ export function validateParams(params) {
   if (unknown.length > 0) {
     throw new Error(`存在未定义的参数: ${unknown.join(", ")}`);
   }
+  // 跨字段约束必须在构建期拦住：否则包能成功构建并签发指纹，却在 generate 时才抛错。
+  if (out.minR >= out.maxR) {
+    throw new Error(`minR 必须小于 maxR，收到 minR=${out.minR}, maxR=${out.maxR}`);
+  }
   return out;
 }
 
