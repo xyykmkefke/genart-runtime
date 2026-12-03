@@ -18,7 +18,7 @@
  *
  * 运行：node tools/build-pwa.mjs
  */
-import { mkdirSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { mkdirSync, writeFileSync, readdirSync, statSync, existsSync, readFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
@@ -30,13 +30,12 @@ import { renderFrame } from "../src/animation.js";
 import { ALGORITHM_IDS, getAlgorithm } from "../src/algorithms/index.js";
 import { PALETTES } from "../src/palette.js";
 import { curatedPackages } from "./curated-works.mjs";
+import { pwaCacheName } from "./pwa-cache-name.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PWA = join(ROOT, "dist", "pwa");
 const ICONS = join(PWA, "icons");
 mkdirSync(ICONS, { recursive: true });
-
-const SW_VERSION = "genart-pwa-v1";
 
 // 1. 打包浏览器运行时（与单文件画廊同一入口与参数）
 const bundle = await esbuild.build({
@@ -50,7 +49,10 @@ const bundle = await esbuild.build({
   write: false,
 });
 const js = bundle.outputFiles[0].text;
-writeFileSync(join(PWA, "runtime.js"), js);
+// dist/pwa/runtime.js 与 index.html 在仓库里按 CRLF 存储；构建时直接写 CRLF，
+// 这样缓存名哈希的是最终落盘/分发的字节，避免"哈希 LF、服务 CRLF"的不一致。
+const writeCrlf = (file, text) => writeFileSync(file, text.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n"));
+writeCrlf(join(PWA, "runtime.js"), js);
 
 // 2. 作品包（与画廊同一份清单）
 const packages = curatedPackages();
@@ -281,9 +283,17 @@ window.__GENART_PACKAGES__ = ${packagesJSON};
 </body>
 </html>
 `;
-writeFileSync(join(PWA, "index.html"), html);
+writeCrlf(join(PWA, "index.html"), html);
 
-// 6. sw.js（cache-first，预缓存全部壳资源；版本号变更时 activate 清旧缓存）
+// 6. sw.js（cache-first，预缓存全部壳资源；资产变化时 activate 清旧缓存）
+// 缓存名由预缓存资产内容派生：sw.js 字节随资产变化，浏览器才会触发 install 更新缓存。
+const CACHE_NAME = pwaCacheName([
+  { path: "index.html", bytes: readFileSync(join(PWA, "index.html")) },
+  { path: "runtime.js", bytes: readFileSync(join(PWA, "runtime.js")) },
+  { path: "manifest.webmanifest", bytes: readFileSync(join(PWA, "manifest.webmanifest")) },
+  { path: "icons/icon-192.png", bytes: readFileSync(join(ICONS, "icon-192.png")) },
+  { path: "icons/icon-512.png", bytes: readFileSync(join(ICONS, "icon-512.png")) },
+]);
 const PRECACHE = [
   "./",
   "./index.html",
@@ -292,21 +302,28 @@ const PRECACHE = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
 ];
-const sw = `/* genart PWA Service Worker（${SW_VERSION}）
+const sw = `/* genart PWA Service Worker（${CACHE_NAME}）
  * 预缓存应用壳，cache-first：离线打开即完整画廊。
  * 作品渲染全在本地确定性完成，无任何网络请求依赖。 */
-var CACHE = "${SW_VERSION}";
+var CACHE = "${CACHE_NAME}";
 var PRECACHE = ${JSON.stringify(PRECACHE)};
+var CACHE_PREFIX = "genart-pwa-";
 
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(PRECACHE); }).then(function () {
+  // 单个资源失败不应让整个 SW 永远装不上（allSettled + 警告）；装载后立刻接管。
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.allSettled(PRECACHE.map(function (u) { return c.add(u); }));
+  }).then(function (results) {
+    var failed = results.filter(function (r) { return r.status === "rejected"; }).length;
+    if (failed) console.warn("precache 部分失败:", failed + "/" + PRECACHE.length);
     return self.skipWaiting();
   }));
 });
 
 self.addEventListener("activate", function (e) {
+  // 只清理本应用命名空间的旧缓存：同源下别的应用缓存不能被误删。
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
+    return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf(CACHE_PREFIX) === 0; }).map(function (k) {
       return caches.delete(k);
     }));
   }).then(function () { return self.clients.claim(); }));
@@ -320,7 +337,8 @@ self.addEventListener("fetch", function (e) {
       return fetch(e.request).then(function (resp) {
         if (resp.ok) {
           var copy = resp.clone();
-          caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+          // 写缓存失败（配额/不可缓存响应）不能变成未处理的 rejection。
+          caches.open(CACHE).then(function (c) { return c.put(e.request, copy); }).catch(function () {});
         }
         return resp;
       });
