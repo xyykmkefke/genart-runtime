@@ -158,6 +158,9 @@ export function initGallery(rootEl, packages) {
       "voronoi-shards": "泰森碎片",
       "bezier-ribbons": "月牙彩带",
       "orbit-petals": "轨道花瓣",
+      // 骨架算法同样有 curated 作品（15 件）；缺表项会回退成英文 id，与其余卡片不一致。
+      "skeleton-flat": "骨架扁平插画",
+      "skeleton-combo": "骨架多主体插画",
     };
     const anim = pack.animation ? ` · ${pack.animation.frames}帧@${pack.animation.fps}fps` : "";
     return `${names[pack.algorithm.id] ?? pack.algorithm.id} · seed ${pack.seed} · ${pack.params.palette}${anim}`;
