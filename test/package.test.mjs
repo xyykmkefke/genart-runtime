@@ -43,6 +43,18 @@ test("非法 seed / render 被拒绝", () => {
   assert.throws(() => buildPackage({ ...baseSpec(), render: { target: "svg", width: 0, height: 8 } }));
 });
 
+test("seed/render 上界与 schema 对齐：越界输入不能产出自家 schema 拒绝的包", () => {
+  // 回归：seed > 2^32-1 会被 mulberry32 的 >>>0 截断（声明 seed 与实际随机流不符），
+  // 且 schema 限 seed ≤ 4294967295、尺寸 ≤ 16384；旧实现两者都不挡。
+  assert.throws(() => buildPackage({ ...baseSpec(), seed: 2 ** 32 }), /4294967295/);
+  assert.throws(() => buildPackage({ ...baseSpec(), render: { target: "svg", width: 16385, height: 8 } }), /16384/);
+  assert.throws(() => buildPackage({ ...baseSpec(), render: { target: "svg", width: 8, height: 16385 } }), /16384/);
+  // 边界值必须仍然接受
+  const edge = buildPackage({ ...baseSpec(), seed: 4294967295, render: { target: "svg", width: 16384, height: 16384 } });
+  assert.equal(edge.seed, 4294967295);
+  assert.equal(edge.render.width, 16384);
+});
+
 test("未知 params 字段报错（不静默吞掉）", () => {
   assert.throws(() => buildPackage({ ...baseSpec(), params: { symmetry: 8, layers: 3, palette: "dorian", extra: 1 } }));
 });

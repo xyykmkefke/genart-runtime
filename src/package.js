@@ -59,14 +59,19 @@ export function validateAnimation(animation) {
  * @param {object} opts { seed, algorithm? (id，默认 radial-petals), params, render: {target,width,height}, animation? {fps,frames} }
  */
 export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", params, render, animation }) {
-  if (!Number.isInteger(seed) || seed < 0) {
-    throw new Error(`seed 必须是非负整数，收到 ${JSON.stringify(seed)}`);
+  // seed 上界与 spec/genart-1.schema.json 对齐（0–4294967295）。超过 32 位的数会被
+  // mulberry32 的 >>>0 截断：声明的 seed 与实际随机流不一致，且产出包过不了自家 schema。
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new Error(`seed 必须是 [0, 4294967295] 内的整数，收到 ${JSON.stringify(seed)}`);
   }
   if (!render || (render.target !== "svg" && render.target !== "canvas" && render.target !== "webgl")) {
     throw new Error(`render.target 必须是 svg/canvas/webgl，收到 ${JSON.stringify(render?.target)}`);
   }
-  if (!Number.isInteger(render.width) || !Number.isInteger(render.height) || render.width <= 0 || render.height <= 0) {
-    throw new Error(`render 尺寸必须是正整数`);
+  // 尺寸上界同样与 schema 对齐：schema 限 1–16384，之前只挡了 ≤0，
+  // buildPackage 能产出 validate-package 自己会拒绝的包。
+  const dimOk = (v) => Number.isInteger(v) && v > 0 && v <= 16384;
+  if (!dimOk(render.width) || !dimOk(render.height)) {
+    throw new Error(`render 尺寸必须是 [1, 16384] 内的整数，收到 ${JSON.stringify({ width: render.width, height: render.height })}`);
   }
   const animCheck = validateAnimation(animation);
   if (!animCheck.ok) {
