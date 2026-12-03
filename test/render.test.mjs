@@ -40,6 +40,17 @@ test("stroke 校验：stroke 必须带 stroke_width，linecap/linejoin 枚举受
   assert.doesNotThrow(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418", stroke_width: 2, linecap: "round", linejoin: "round" }], { width: 10, height: 10 }));
 });
 
+test("渲染器输入校验：缺省/非法 render 与 ctx 报字段错误而非 TypeError", () => {
+  // 回归：renderSVG/renderCanvas 缺 render 抛 destructure TypeError，尺寸 0 直接产出
+  // width="0" / 空画布；ctx 缺失则撞 ctx.clearRect。
+  const ir = [{ op: "circle", cx: 5, cy: 5, r: 2, fill: "#101010" }];
+  assert.throws(() => renderSVG(ir, undefined), /renderSVG/);
+  assert.throws(() => renderSVG(ir, { width: 0, height: 10 }), /renderSVG/);
+  assert.throws(() => renderCanvas(ir, { clearRect() {} }, undefined), /renderCanvas/);
+  assert.throws(() => renderCanvas(ir, undefined, { width: 10, height: 10 }), /renderCanvas.*ctx/);
+  assert.match(renderSVG(ir, { width: 10, height: 10 }), /width="10"/);
+});
+
 test("回归：stroke-only path 的 SVG 必须带 fill=none（resvg 黑色默认填充陷阱）", () => {
   const p = pack();
   const ir = generate(p, p.render).map((i) => ({ ...i, stroke: "#5aa9e6", stroke_width: 2, fill: undefined, linecap: "round", linejoin: "round" }));

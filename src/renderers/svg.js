@@ -25,7 +25,11 @@ function paintAttrs(inst) {
 }
 
 /** IR → SVG 字符串（width/height/viewBox 齐全，方便直接落盘或交给光栅化器）。 */
-export function renderSVG(ir, { width, height }) {
+export function renderSVG(ir, { width, height } = {}) {
+  // 渲染器是公开 API：尺寸漏传/为 0 时旧实现抛 destructure TypeError 或产出 width="0" 的非法 SVG。
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`renderSVG: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
+  }
   const parts = [];
   for (const inst of ir) {
     if (inst.op === "circle") {

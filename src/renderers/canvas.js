@@ -6,7 +6,14 @@
  */
 
 /** 把一份 IR 画到给定的 Canvas2D context 上。 */
-export function renderCanvas(ir, ctx, { width, height }) {
+export function renderCanvas(ir, ctx, { width, height } = {}) {
+  // 渲染器是公开 API：ctx/render 漏传时旧实现抛 destructure 或 ctx.clearRect 的 TypeError。
+  if (!ctx || typeof ctx.clearRect !== "function") {
+    throw new Error("renderCanvas: ctx 必须是 Canvas2D 上下文");
+  }
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`renderCanvas: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
+  }
   ctx.clearRect(0, 0, width, height);
   for (const inst of ir) {
     ctx.save();
