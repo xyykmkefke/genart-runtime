@@ -182,19 +182,24 @@ export function skeletonViewportIR(skeleton, colors, rng, pal, jitter, viewport)
       const amp = part.role === "whisker" || part.role === "line" ? jitter * s : 0;
       const clampC = (v, min, max) => Math.min(max - half - 0.6, Math.max(min + half + 0.6, v));
       const segments = part.segments.map((seg) => {
+        // 端点与 Q 控制点都要夹进"按描边半宽内缩"后的可绘区：骨架 schema 只保证坐标在
+        // 画布内，贴边描边的半宽墨迹会越界。旧实现只在 jitter 角色（whisker/line）上夹，
+        // body/stripe/soft 贴边就直接 G6 失败（随机合法骨架 300 例命中 22 例）。
+        const jx = amp > 0 ? range(rng, -amp, amp) : 0;
+        const jy = amp > 0 ? range(rng, -amp, amp) : 0;
         if (seg.c === "Q") {
           return {
             c: "Q",
-            cx: X(seg.cx),
-            cy: Y(seg.cy),
-            x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), viewport.x, viewport.x + viewport.width) : X(seg.x),
-            y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), viewport.y, viewport.y + viewport.height) : Y(seg.y),
+            cx: clampC(X(seg.cx), viewport.x, viewport.x + viewport.width),
+            cy: clampC(Y(seg.cy), viewport.y, viewport.y + viewport.height),
+            x: clampC(X(seg.x) + jx, viewport.x, viewport.x + viewport.width),
+            y: clampC(Y(seg.y) + jy, viewport.y, viewport.y + viewport.height),
           };
         }
         return {
           c: seg.c,
-          x: amp > 0 ? clampC(X(seg.x) + range(rng, -amp, amp), viewport.x, viewport.x + viewport.width) : X(seg.x),
-          y: amp > 0 ? clampC(Y(seg.y) + range(rng, -amp, amp), viewport.y, viewport.y + viewport.height) : Y(seg.y),
+          x: clampC(X(seg.x) + jx, viewport.x, viewport.x + viewport.width),
+          y: clampC(Y(seg.y) + jy, viewport.y, viewport.y + viewport.height),
         };
       });
       ir.push({
