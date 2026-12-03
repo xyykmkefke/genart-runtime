@@ -13,6 +13,7 @@ import * as esbuild from "esbuild";
 
 import { buildPackage, canonicalJSON } from "../src/package.js";
 import { curatedPackages } from "./curated-works.mjs";
+import { escapeInlineJSON } from "./inline-json.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
@@ -31,9 +32,9 @@ const bundle = await esbuild.build({
 });
 const js = bundle.outputFiles[0].text;
 
-// 2. 作品包内联（转义 "<" 防止 description/name 含 "</script>" 时截断内联脚本注入 HTML）
+// 2. 作品包内联（转义 "<" 防止 </script> 截断；同时转义 U+2028/U+2029，见 inline-json.mjs）
 const packages = curatedPackages();
-const packagesJSON = JSON.stringify(packages).replace(/</g, "\\u003c");
+const packagesJSON = escapeInlineJSON(packages);
 
 // 3. 组装单文件画廊（深色展示底是画廊的常规设计，与作品深色背景一致）
 const html = `<!DOCTYPE html>
@@ -114,7 +115,8 @@ ${js}
 // 所以用独立 <script> 之前先把全局挂上——esbuild iife 默认不导出，这里手写在源码里）
 // 见 src/browser-entry.js 末尾的 window.__GENART__ 挂载。
 
-writeFileSync(join(DIST, "gallery.html"), html);
+// dist/gallery.html 在仓库里按 CRLF 存储；直接写 CRLF，重建才不会有整文件行尾伪 diff。
+writeFileSync(join(DIST, "gallery.html"), html.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n"));
 
 const sizeKB = Math.round(html.length / 1024);
 console.log(`构建完成: dist/gallery.html (${sizeKB} KB)`);

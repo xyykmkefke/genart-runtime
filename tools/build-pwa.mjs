@@ -31,6 +31,7 @@ import { ALGORITHM_IDS, getAlgorithm } from "../src/algorithms/index.js";
 import { PALETTES } from "../src/palette.js";
 import { curatedPackages } from "./curated-works.mjs";
 import { pwaCacheName } from "./pwa-cache-name.mjs";
+import { escapeInlineJSON } from "./inline-json.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PWA = join(ROOT, "dist", "pwa");
@@ -56,9 +57,9 @@ writeCrlf(join(PWA, "runtime.js"), js);
 
 // 2. 作品包（与画廊同一份清单）
 const packages = curatedPackages();
-// 转义 "<"：作品包里的骨架 id 等字符串是自由文本，若含 "</script>" 会截断下面的内联
-// script 标签（内联脚本注入）。build-gallery.mjs 已这样处理，两处分发必须一致。
-const packagesJSON = JSON.stringify(packages).replace(/</g, "\\u003c");
+// 内联转义：骨架 id 等自由文本含 "</script>" 会截断脚本；U+2028/2029 会破坏 es2018
+// 字符串字面量。两处分发统一走 inline-json.mjs。
+const packagesJSON = escapeInlineJSON(packages);
 
 // 3. 应用图标：radial-petals 种子 42（dorian）渲染成 PNG
 {
