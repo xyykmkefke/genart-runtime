@@ -21,6 +21,18 @@ test("validateIR 拒绝非法颜色（#rgba、命名色、缺 fill）", () => {
   assert.throws(() => validateIR([{ op: "rect", x: 0 }], { width: 10, height: 10 }));
 });
 
+test("validateIR 输入校验：坏 points/segments/render 报明确错误而非 TypeError", () => {
+  // 回归：points 含 null → TypeError reading 'x'；segments 含 null → reading 'c'；
+  // 缺 render → destructure TypeError；render 尺寸 0 则静默放行。
+  const R = { width: 10, height: 10 };
+  assert.throws(() => validateIR([{ op: "polygon", points: [null, { x: 1, y: 1 }, { x: 2, y: 2 }], fill: "#101010" }], R), /第 0 个点必须是/);
+  assert.throws(() => validateIR([{ op: "polygon", points: [{ x: 1, y: 1 }, 42, { x: 2, y: 2 }], fill: "#101010" }], R), /第 1 个点必须是/);
+  assert.throws(() => validateIR([{ op: "path", segments: [null, { c: "L", x: 1, y: 1 }], stroke: "#101010", stroke_width: 1 }], R), /第 0 个 segment/);
+  assert.throws(() => validateIR([{ op: "circle", cx: 5, cy: 5, r: 1, fill: "#101010" }], undefined), /width\/height/);
+  assert.throws(() => validateIR([{ op: "circle", cx: 5, cy: 5, r: 1, fill: "#101010" }], { width: 0, height: 10 }), /width\/height/);
+  assert.doesNotThrow(() => validateIR([{ op: "circle", cx: 5, cy: 5, r: 1, fill: "#101010" }], R));
+});
+
 test("stroke 校验：stroke 必须带 stroke_width，linecap/linejoin 枚举受限", () => {
   assert.throws(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418" }], { width: 10, height: 10 }));
   assert.throws(() => validateIR([{ op: "path", segments: [{ c: "M", x: 0, y: 0 }, { c: "L", x: 1, y: 1 }], stroke: "#101418", stroke_width: 2, linecap: "wavy" }], { width: 10, height: 10 }));
