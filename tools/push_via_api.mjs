@@ -26,11 +26,28 @@ const gh = (path, body, method) =>
     })
   );
 
-// —— 空仓库解锁：Git Data API 对无 commit 仓库 409，先经 contents API 放占位文件 ——
+/**
+ * 只把 404 当作「分支不存在」。
+ * gh 的错误文本形如 "gh: Not Found (HTTP 404)"；网络拒绝/401/限流/5xx 绝不能算，
+ * 否则 bootstrap 会对真实仓库产生意外提交。
+ */
+function isNotFound(err) {
+  const text = `${err?.stderr ?? ""}\n${err?.stdout ?? ""}\n${err?.message ?? ""}`;
+  return /HTTP 404|Not Found/i.test(text);
+}
+
+// —— 空仓库解锁：Git Data API 对无 commit 仓库 404，先经 contents API 放占位文件 ——
 let head = null;
 try {
   head = gh(`ref/heads/${branch}`).object.sha;
-} catch {
+} catch (err) {
+  if (!isNotFound(err)) {
+    // gh 会把 GH_DEBUG 的请求日志也写进 stderr，取最后一条非空行才是真正的失败原因。
+    const lines = String(err?.stderr || err?.message || err).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const detail = lines.at(-1) ?? String(err?.message || err);
+    console.error(`push_via_api: 读取 ref 失败且不是 404，终止（不 bootstrap）: ${detail}`);
+    process.exit(1);
+  }
   const { commit } = JSON.parse(
     execFileSync(
       "gh",
