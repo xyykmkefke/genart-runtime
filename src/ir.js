@@ -63,7 +63,12 @@ function clamp01(v, name, where) {
 }
 
 /** 校验一份 IR 指令集（渲染前的守门员，两渲染器共用）。 */
-export function validateIR(ir, { width, height }) {
+export function validateIR(ir, { width, height } = {}) {
+  // 尺寸漏传时下面所有比较都会对上 undefined（静默失控），尺寸 0/负数则没有意义；
+  // 守门员必须先把 render 本身校验掉，否则调用方拿到的是 destructure TypeError。
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`validateIR: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
+  }
   if (!Array.isArray(ir)) throw new Error("IR 必须是指令数组");
   for (let i = 0; i < ir.length; i++) {
     const inst = ir[i];
@@ -82,7 +87,9 @@ export function validateIR(ir, { width, height }) {
       if (!Array.isArray(inst.points) || inst.points.length < 3) {
         throw new Error(`${where}: polygon 至少 3 个点`);
       }
-      for (const p of inst.points) {
+      for (let j = 0; j < inst.points.length; j++) {
+        const p = inst.points[j];
+        if (!p || typeof p !== "object") throw new Error(`${where}: polygon 第 ${j} 个点必须是 {x,y} 对象`);
         assertFiniteNumber(p.x, "x", where);
         assertFiniteNumber(p.y, "y", where);
       }
@@ -92,7 +99,11 @@ export function validateIR(ir, { width, height }) {
       if (!Array.isArray(inst.segments) || inst.segments.length < 2) {
         throw new Error(`${where}: path 至少 2 个 segment`);
       }
-      for (const seg of inst.segments) {
+      for (let j = 0; j < inst.segments.length; j++) {
+        const seg = inst.segments[j];
+        if (!seg || typeof seg !== "object" || typeof seg.c !== "string") {
+          throw new Error(`${where}: path 第 ${j} 个 segment 必须是带 c 的对象`);
+        }
         if (seg.c === "M" || seg.c === "L") {
           assertFiniteNumber(seg.x, "x", where);
           assertFiniteNumber(seg.y, "y", where);
