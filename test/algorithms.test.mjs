@@ -98,8 +98,22 @@ test("packed-circles 圆互不重叠（含 gap）", () => {
   }
 });
 
-test("packed-circles 参数校验：minR < maxR", () => {
-  assert.throws(() => pcValidate({ minR: 10, maxR: 5 }));
+test("packed-circles 参数校验：minR < maxR（区间内的反转值必须在构建期被拒）", () => {
+  // 回归：旧实现只查单字段区间，minR=10/maxR=8 能通过 validateParams 与 buildPackage，
+  // 直到 generate 才抛错——包可构建、可签发指纹，却永远渲染不出来。
+  assert.throws(() => pcValidate({ minR: 10, maxR: 8 }), /minR 必须小于 maxR/);
+  assert.throws(
+    () =>
+      buildPackage({
+        algorithm: "packed-circles",
+        seed: 1,
+        params: { minR: 10, maxR: 8 },
+        render: { target: "svg", width: 400, height: 400 },
+      }),
+    /minR 必须小于 maxR/
+  );
+  assert.throws(() => pcValidate({ minR: 10, maxR: 5 })); // 单字段区间错误仍然拦
+  assert.doesNotThrow(() => pcValidate({ minR: 3, maxR: 8 }));
   assert.doesNotThrow(() => pcValidate({}));
 });
 
