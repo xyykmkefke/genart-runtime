@@ -69,7 +69,7 @@ VLM 双维度评分 → patch 回调 → 确定性毫秒级重渲染，把"大�
 | 真实 OpenAI 兼容端点语义层验收 | **7/9 通过**（口径 ≥6/9 达标） | `text2skeleton/docs/real-endpoint-verification.md` |
 | VLM form 维 ±1 人工一致率 | **9/9**（口径 ≥8/9 达标） | 同上 |
 | 真实 LLM + 真实 VLM 全链路 e2e | 1 轮达标（7/10 分交付，指纹 sha256:219b53d3…） | 同上 |
-| genart-runtime 测试 | 89 项全绿（实测 `npm test`） | `genart-runtime/` |
+| genart-runtime 测试 | 127 项全绿（实测 `npm test`） | `genart-runtime/` |
 | text2skeleton 测试 | 36 项全绿（实测 `npm test`） | `text2skeleton/` |
 | eval-loop 测试 | 44 项全绿（实测 `npm test`） | `eval-loop/` |
 | 门禁作品包 | 34 包全过，坏作品筛查 4/4 命中 | `genart-runtime/examples/m0-report.json` |
@@ -95,4 +95,4 @@ VLM 双维度评分 → patch 回调 → 确定性毫秒级重渲染，把"大�
 
 ---
 
-*数字核对说明：文中"89/36/44 项测试"为 2026-12-02 实测三仓库 `npm test` 结果（三仓库 README 计数已于同日同步）。*
+*数字核对说明：文中测试数为写作时（2026-12-02）实测；genart-runtime 后续已增至 127 项（以 README 为准），其余两仓计数以各自 README 为准。*
