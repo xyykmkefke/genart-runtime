@@ -92,7 +92,6 @@ export function generate(spec, render) {
         skeletons[i],
         colors,
         rng,
-        pal,
         jitter,
         layout === "row"
           ? { x: off, y: 0, width: cell, height: render.height }

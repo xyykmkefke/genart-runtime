@@ -86,7 +86,6 @@ export function generate(spec, render) {
     const phase = range(rng, 0, Math.PI * 2);
     const base = yTop + ((yBottom - yTop) * i) / (rows - 1);
     const sw = Math.max(1, thickness * range(rng, 0.5, 1.0));
-    const halfW = sw / 2;
 
     // 锚点：每 λ/4 一个（相位间距恰为 π/2，保证控制点公式上界成立）
     const yAt = (x) => base + amp * Math.sin((2 * Math.PI * (x - xMin)) / lambda + phase);
@@ -130,7 +129,6 @@ export function generate(spec, render) {
       opacity: round4(range(rng, 0.5, 0.95)),
       closed: false,
     });
-    void halfW; // 边界余量已在 yTop/yBottom/xMin/xEnd 集中保证
   }
 
   return ir;

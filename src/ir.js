@@ -74,8 +74,6 @@ export function validateIR(ir, { width, height } = {}) {
     const inst = ir[i];
     const where = `指令 #${i}`;
     if (!inst || typeof inst.op !== "string") throw new Error(`${where}: 缺少 op`);
-    const inBounds = (x, y) =>
-      x >= 0 && x <= width && y >= 0 && y <= height;
     if (inst.op === "circle") {
       assertFiniteNumber(inst.cx, "cx", where);
       assertFiniteNumber(inst.cy, "cy", where);
@@ -121,7 +119,6 @@ export function validateIR(ir, { width, height } = {}) {
     } else {
       throw new Error(`${where}: 未知的 op "${inst.op}"`);
     }
-    void inBounds; // 越界由 G6 门禁负责，IR 校验只管结构合法
   }
   return true;
 }
