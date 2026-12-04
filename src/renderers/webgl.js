@@ -351,7 +351,25 @@ export function renderWebGL(ir, ctx, render = {}) {
     out.set(raw.subarray((fbH - 1 - y) * rowBytes, (fbH - y) * rowBytes), y * rowBytes);
     for (let x = 0; x < fbW; x++) out[y * rowBytes + x * 4 + 3] = 255;
   }
+  // 每次调用都新建 shader/program/buffer；不释放会在同一上下文重复渲染时持续累积。
+  gl.deleteProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  gl.deleteBuffer(buf);
   return out;
+}
+
+/**
+ * 销毁 headless-gl 上下文（浏览器上下文无需销毁，安全返回 false）。
+ * verify 等批量渲染场景每包一个上下文，不销毁会累积大量显存/内存。
+ */
+export function disposeGLContext(ctx) {
+  const ext = ctx?.gl?.getExtension?.("STACKGL_destroy_context");
+  if (ext && typeof ext.destroy === "function") {
+    ext.destroy();
+    return true;
+  }
+  return false;
 }
 
 /** 圆环描边 → 三角（外半径 r+w/2，内半径 r-w/2，各 64 段）。 */
