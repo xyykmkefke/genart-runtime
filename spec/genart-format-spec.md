@@ -38,7 +38,8 @@
 | `algorithm.version` | string | 是 | 语义化版本。**同 seed 不同版本可以产出不同结果——版本是复现性的必要组成**。 |
 | `params` | object | 是 | 算法自定义参数。结构由算法的 `PARAMS_SCHEMA` 定义（§5）。未知字段必须报错。 |
 | `render.target` | string | 是 | `"svg"` / `"canvas"` / `"webgl"`。 |
-| `render.width` / `render.height` | integer | 是 | 正整数，逻辑画布尺寸（像素）。 |
+| `render.width` / `render.height` | integer | 是 | `[1, 16384]` 内的整数，逻辑画布尺寸（像素）。 |
+| `animation` | object | 否 | 可选动画声明 `{ fps, frames }`（fps 2–60、frames 2–3600，见 `spec/genart-animation-spec.md`）；声明后运行时按 `generateFrame` 逐帧采样，且**纳入指纹**。 |
 | `fingerprint` | string | 是 | 按 §3 计算的指纹。运行时必须重算并比对（G2 门禁）。 |
 
 ## 2. 规范化 JSON（canonical JSON）
@@ -58,10 +59,11 @@ JSON.stringify(sortKeysDeep(obj))
 ## 3. 指纹（fingerprint）
 
 ```
-fingerprint = "sha256:" + hex( SHA256( canonicalJSON({ seed, algorithm, params, render }) ) )
+fingerprint = "sha256:" + hex( SHA256( canonicalJSON({ seed, algorithm, params, render[, animation] }) ) )
 ```
 
-- 参与指纹的字段**只有四个**：`seed`、`algorithm`、`params`、`render`；
+- 参与指纹的字段：`seed`、`algorithm`、`params`、`render`，以及**可选的 `animation`**
+  （缺省时不参与，静态包指纹与旧版完全一致；声明后 fps/frames 变化即换指纹）；
 - `format`、`id`、`fingerprint` 自身不参与；
 - 运行时加载包后必须重算比对，不一致即拒绝（G2）。这是防篡改、防手滑改参数的最高优先级门禁。
 
