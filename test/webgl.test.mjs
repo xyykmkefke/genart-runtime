@@ -3,7 +3,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { triangulate, downsample2x, renderWebGL } from "../src/renderers/webgl.js";
+import { triangulate, downsample2x, renderWebGL, disposeGLContext } from "../src/renderers/webgl.js";
 import { checkContrast } from "../src/gates.js";
 
 /**
@@ -13,6 +13,7 @@ import { checkContrast } from "../src/gates.js";
  */
 function fakeGL() {
   const draws = [];
+  const deleted = { shader: 0, program: 0, buffer: 0 };
   let lastVerts = null;
   const gl = {
     VERTEX_SHADER: 1,
@@ -66,8 +67,17 @@ function fakeGL() {
     readPixels(_x, _y, _w, _h, _f, _t, out) {
       out.fill(0);
     },
+    deleteShader() {
+      deleted.shader++;
+    },
+    deleteProgram() {
+      deleted.program++;
+    },
+    deleteBuffer() {
+      deleted.buffer++;
+    },
   };
-  return { gl, draws };
+  return { gl, draws, deleted };
 }
 
 const SQUARE = [{ x: 1, y: 1 }, { x: 9, y: 1 }, { x: 9, y: 9 }, { x: 1, y: 9 }];
@@ -166,4 +176,21 @@ test("渲染器输出能通过 G5 检查（渲染链路 sanity）", () => {
     { op: "circle", cx: 5, cy: 5, r: 3, fill: "#5aa9e6" },
   ];
   assert.equal(checkContrast(ir).ok, true);
+});
+
+test("renderWebGL 资源生命周期：调用结束释放 shader/program/buffer", () => {
+  // 回归：旧实现每次调用都新建 2 个 shader + program + buffer 且从不删除，
+  // 同一上下文重复渲染会持续累积驱动侧对象。
+  const { gl, deleted } = fakeGL();
+  renderWebGL([{ op: "circle", cx: 5, cy: 5, r: 2, fill: "#101010" }], { gl, width: 10, height: 10 }, { width: 10, height: 10 });
+  assert.deepEqual(deleted, { shader: 2, program: 1, buffer: 1 });
+});
+
+test("disposeGLContext：headless-gl 扩展存在时销毁，浏览器/缺省安全返回 false", () => {
+  // 回归：verify 每包新建一个 GL 上下文且不销毁，34 个包在 CI 中累积显存/内存。
+  let destroyed = 0;
+  assert.equal(disposeGLContext({ gl: { getExtension: (n) => (n === "STACKGL_destroy_context" ? { destroy() { destroyed++; } } : null) } }), true);
+  assert.equal(destroyed, 1);
+  assert.equal(disposeGLContext({ gl: { getExtension: () => null } }), false);
+  assert.equal(disposeGLContext(undefined), false);
 });

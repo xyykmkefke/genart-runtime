@@ -18,7 +18,7 @@ import { getAlgorithm } from "../src/algorithms/index.js";
 import { validateIR } from "../src/ir.js";
 import { renderSVG } from "../src/renderers/svg.js";
 import { renderCanvas } from "../src/renderers/canvas.js";
-import { createGLContext, renderWebGL, downsample2x } from "../src/renderers/webgl.js";
+import { createGLContext, renderWebGL, downsample2x, disposeGLContext } from "../src/renderers/webgl.js";
 import {
   exactCompare,
   sampleCompare,
@@ -192,6 +192,8 @@ for (const spec of sampleSpecs()) {
   const glCtx = await createGLContext(pack.render.width * SS, pack.render.height * SS);
   const webglHi = renderWebGL(ir, glCtx, pack.render);
   const webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
+  // 每包一个 headless-gl 上下文；渲染完立即销毁，避免 34 个上下文累积显存/内存。
+  disposeGLContext(glCtx);
   const blur = (pix) => boxBlurRGBA(pix, pack.render.width, pack.render.height, WEBGL_BLUR_RADIUS);
   const cmpGlSvg = sampleCompare(blur(svgPix), blur(webglPix), {
     width: pack.render.width,
