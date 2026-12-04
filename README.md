@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（47 作品含 4 幅动画、11 幅骨架插画与 4 幅多主体组合）、动画时序规范、骨架 schema，测试 125 项全绿，门禁 34 包全过。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（47 作品含 4 幅动画、11 幅骨架插画与 4 幅多主体组合）、动画时序规范、骨架 schema，测试 127 项全绿，门禁 34 包全过。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -12,7 +12,7 @@
 
 ```bash
 npm install
-npm test               # 125 项测试
+npm test               # 127 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
 npm run build:pwa      # 产出 dist/pwa/（多文件 PWA：可安装、离线缓存、实验室面板）
@@ -168,7 +168,7 @@ tools/
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
-test/                    node --test，125 项
+test/                    node --test，127 项
 dist/
   gallery.html           画廊单文件产物（47 作品含 4 动画 + 11 骨架插画 + 4 多主体，构建生成，已入库可直接打开）
   pwa/                   PWA 多文件产物（index.html + runtime.js + sw.js + manifest + 图标，构建生成，已入库）
