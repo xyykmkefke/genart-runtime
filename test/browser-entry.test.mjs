@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { buildPackage } from "../src/package.js";
-import { rerollPack, exportFileBase } from "../src/browser-entry.js";
+import { rerollPack, exportFileBase, renderSafely, initGallery } from "../src/browser-entry.js";
 
 test("rerollPack 保留 render.target：重摇不静默改写 canvas/webgl 包声明", () => {
   // 回归：旧实现把 target 硬写成 "svg"，canvas/webgl 包重摇后导出的 .art.json
@@ -62,4 +62,57 @@ test("exportFileBase：同算法同 seed 不同参数不再同名（导出文件
   assert.match(fa, /^urn-art-radialpetals-42-[0-9a-f]{8}$/);
   // 无指纹时退回 id（并对冒号做替换）
   assert.equal(exportFileBase({ id: "x:y" }), "x-y");
+});
+
+test("renderSafely：渲染抛错被捕获并记录，不向上抛", () => {
+  const seen = [];
+  const ok = renderSafely(() => 42, "ok", () => {});
+  assert.deepEqual(ok, { ok: true, value: 42 });
+  const bad = renderSafely(() => {
+    throw new Error("boom");
+  }, "坏包", (msg, err) => seen.push([msg, err.message]));
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error.message, "boom");
+  assert.equal(seen.length, 1);
+  assert.match(seen[0][0], /坏包 渲染失败/);
+});
+
+test("initGallery 单包渲染失败不拖垮整页（DOM 桩）", () => {
+  // 回归：drawCard 直接 renderToCanvas，坏包会让 initGallery 整体抛出、47 张卡片全空。
+  const ctx = {
+    save() {}, restore() {}, scale() {}, clearRect() {}, beginPath() {}, closePath() {},
+    arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    set globalAlpha(v) {}, set fillStyle(v) {}, set strokeStyle(v) {}, set lineWidth(v) {},
+    set lineCap(v) {}, set lineJoin(v) {},
+  };
+  const makeEl = (tag) => {
+    const node = {
+      tagName: tag, children: [], listeners: {}, className: "", textContent: "", innerHTML: "",
+      width: 0, height: 0, style: {}, dataset: {},
+      appendChild(c) { this.children.push(c); return c; },
+      addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); },
+      setAttribute() {}, remove() {},
+    };
+    if (tag === "canvas") node.getContext = () => ctx;
+    return node;
+  };
+  const prevDoc = globalThis.document;
+  const prevError = console.error;
+  const errors = [];
+  globalThis.document = { createElement: makeEl };
+  console.error = (...a) => errors.push(a);
+  try {
+    const good = buildPackage({ algorithm: "radial-petals", seed: 1, params: {}, render: { target: "svg", width: 20, height: 20 } });
+    const bad = { id: "bad-pack", algorithm: { id: "not-registered" }, params: {}, render: { width: 20, height: 20 }, fingerprint: "sha256:dead" };
+    const root = makeEl("div");
+    const { cards } = initGallery(root, [good, bad]);
+    assert.equal(cards.length, 2, "坏包不能阻止其余卡片创建");
+    assert.ok(root.children.length > 0, "网格应已挂到根节点");
+    assert.equal(errors.length, 1, "坏包应记录一次渲染错误");
+    assert.match(String(errors[0][0]), /bad-pack|渲染失败/);
+  } finally {
+    console.error = prevError;
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });

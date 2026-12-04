@@ -122,6 +122,19 @@ if (typeof window !== "undefined") {
  * 画廊 DOM 装配（浏览器专用；Node 测试不会走到这里）
  * ============================================================ */
 
+/**
+ * 渲染兜底：画廊是单文件分发，作品包内联在 HTML 里（可分享、可被手工修改）。
+ * 单个包渲染失败不能拖垮整页——捕获后记录错误并返回失败标记，调用方继续渲染其余卡片。
+ */
+export function renderSafely(render, label, onError = console.error) {
+  try {
+    return { ok: true, value: render() };
+  } catch (e) {
+    onError(`[genart] ${label} 渲染失败:`, e);
+    return { ok: false, error: e };
+  }
+}
+
 export function initGallery(rootEl, packages) {
   const state = packages.map((p) => ({ pack: p }));
   const grid = document.createElement("div");
@@ -143,8 +156,8 @@ export function initGallery(rootEl, packages) {
   });
 
   function drawCard(c) {
-    renderToCanvas(c.canvas, c.item.pack);
     c.label.textContent = labelOf(c.item.pack);
+    renderSafely(() => renderToCanvas(c.canvas, c.item.pack), `卡片 ${c.item.pack.id}`);
   }
   cards.forEach(drawCard);
 
@@ -183,9 +196,9 @@ export function initGallery(rootEl, packages) {
     panel.appendChild(btnRow);
 
     const draw = (t = 0) => {
-      renderToCanvas(canvas, item.pack, t);
       const shortFp = item.pack.fingerprint.slice(7, 19);
       meta.innerHTML = `<b>${labelOf(item.pack)}</b><br>指纹 <code>${shortFp}…</code> · ${item.pack.render.width}×${item.pack.render.height} · genart/1`;
+      renderSafely(() => renderToCanvas(canvas, item.pack, t), `详情 ${item.pack.id}`);
     };
 
     // 动画包：播放循环（requestAnimationFrame 按 fps 步进帧索引）
