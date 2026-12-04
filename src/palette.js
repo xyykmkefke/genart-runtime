@@ -53,12 +53,22 @@ export function hexToRgb(hex) {
 
 /** [r, g, b] → "#rrggbb" */
 export function rgbToHex([r, g, b]) {
+  // 非有限通道会经 Math.round→toString(16) 变成字面量 "NaN"，产出 "#NaN0000" 这类非法色；
+  // 越界通道仍按原行为夹到 0–255。
+  if (![r, g, b].every((v) => Number.isFinite(v))) {
+    throw new Error(`rgbToHex: 通道必须是有限数，收到 ${JSON.stringify([r, g, b])}`);
+  }
   const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
   return `#${h(r)}${h(g)}${h(b)}`;
 }
 
 /** 两色线性插值（t ∈ [0,1]），返回 "#rrggbb"。 */
 export function mixHex(a, b, t) {
+  // 非有限 t 会让三个通道全变 NaN（产出 "#NaNNaNNaN"）；Infinity 之前会被静默夹到端点，
+  // 同样不是文档语义。统一在入口报错。
+  if (typeof t !== "number" || !Number.isFinite(t)) {
+    throw new Error(`mixHex: t 必须是有限数，收到 ${JSON.stringify(t)}`);
+  }
   const [r1, g1, b1] = hexToRgb(a);
   const [r2, g2, b2] = hexToRgb(b);
   return rgbToHex([r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t]);

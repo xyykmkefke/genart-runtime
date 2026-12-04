@@ -120,6 +120,10 @@ export function sampleCompare(a, b, { width, height, stride = 4, maxDelta = 24 }
 
 /** WCAG 相对亮度（sRGB 线性化）。 */
 export function relativeLuminance(hex) {
+  // 非法 hex 会让 parseInt 得到 NaN，亮度/对比度全程 NaN 却不报错；公开 API 必须拦下。
+  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/.test(hex)) {
+    throw new Error(`relativeLuminance: 颜色必须是 "#rrggbb"，收到 ${JSON.stringify(hex)}`);
+  }
   const c = [0, 1, 2].map((i) => {
     const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
