@@ -11,7 +11,7 @@ import { checkContrast } from "../src/gates.js";
  * 上传的顶点缓冲。headless-gl 在 Windows dev 机不可用（ERR_DLOPEN_FAILED），
  * 但"填充/描边各画一遍"的调度语义无需真实 GPU 就能断言。
  */
-function fakeGL() {
+function fakeGL({ failCompile = false, throwOnDraw = false } = {}) {
   const draws = [];
   const deleted = { shader: 0, program: 0, buffer: 0 };
   let lastVerts = null;
@@ -36,7 +36,7 @@ function fakeGL() {
     createShader: () => ({}),
     shaderSource() {},
     compileShader() {},
-    getShaderParameter: () => true,
+    getShaderParameter: () => !failCompile,
     getShaderInfoLog: () => "",
     createProgram: () => ({}),
     attachShader() {},
@@ -62,6 +62,7 @@ function fakeGL() {
     },
     vertexAttribPointer() {},
     drawArrays(_mode, _first, count) {
+      if (throwOnDraw) throw new Error("boom");
       draws.push({ count, verts: lastVerts });
     },
     readPixels(_x, _y, _w, _h, _f, _t, out) {
@@ -193,4 +194,26 @@ test("disposeGLContext：headless-gl 扩展存在时销毁，浏览器/缺省安
   assert.equal(destroyed, 1);
   assert.equal(disposeGLContext({ gl: { getExtension: () => null } }), false);
   assert.equal(disposeGLContext(undefined), false);
+});
+
+test("compile 失败时也释放该 shader", () => {
+  // 回归：compile() 只在成功路径返回，失败直接 throw 会让已创建的 shader 泄漏。
+  const { gl, deleted } = fakeGL({ failCompile: true });
+  assert.throws(
+    () => renderWebGL([{ op: "circle", cx: 5, cy: 5, r: 2, fill: "#101010" }], { gl, width: 10, height: 10 }, { width: 10, height: 10 }),
+    /shader 编译失败/
+  );
+  assert.equal(deleted.shader, 1);
+  assert.equal(deleted.program, 0);
+  assert.equal(deleted.buffer, 0);
+});
+
+test("绘制抛错时仍释放全部资源（异常路径不泄漏）", () => {
+  // 回归：删除逻辑原先只在函数末尾，drawArrays 抛错就全部跳过。
+  const { gl, deleted } = fakeGL({ throwOnDraw: true });
+  assert.throws(
+    () => renderWebGL([{ op: "circle", cx: 5, cy: 5, r: 2, fill: "#101010" }], { gl, width: 10, height: 10 }, { width: 10, height: 10 }),
+    /boom/
+  );
+  assert.deepEqual(deleted, { shader: 2, program: 1, buffer: 1 });
 });

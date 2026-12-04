@@ -60,7 +60,9 @@ function compile(gl, type, src) {
   gl.shaderSource(s, src);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    throw new Error(`shader 编译失败: ${gl.getShaderInfoLog(s)}`);
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s); // 失败也要释放，否则反复失败会累积编译对象
+    throw new Error(`shader 编译失败: ${log}`);
   }
   return s;
 }
@@ -249,114 +251,122 @@ export function renderWebGL(ir, ctx, render = {}) {
     throw new Error(`renderWebGL: render.width/height 必须是正数，收到 ${JSON.stringify({ width: irW, height: irH })}`);
   }
 
-  const vs = compile(gl, gl.VERTEX_SHADER, VS_SRC);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FS_SRC);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    throw new Error(`program 链接失败: ${gl.getProgramInfoLog(prog)}`);
-  }
-  gl.useProgram(prog);
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  const aPos = gl.getAttribLocation(prog, "aPos");
-  const aCol = gl.getAttribLocation(prog, "aCol");
-  gl.enableVertexAttribArray(aPos);
-  gl.enableVertexAttribArray(aCol);
-  gl.viewport(0, 0, fbW, fbH);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.clearStencil(0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-
-  /** 上传三角顶点并绘制（color [r,g,b] 0-1，alpha 0-1）。 */
-  const drawTris = (tris, color, alpha) => {
-    const verts = new Float32Array(tris.length * 6);
-    for (let i = 0; i < tris.length; i++) {
-      const [nx, ny] = toNDC(tris[i].x, tris[i].y, irW, irH);
-      verts[i * 6] = nx;
-      verts[i * 6 + 1] = ny;
-      verts[i * 6 + 2] = color[0];
-      verts[i * 6 + 3] = color[1];
-      verts[i * 6 + 4] = color[2];
-      verts[i * 6 + 5] = alpha;
+  // 资源在 try 外声明、finally 统一释放：链接失败/绘制抛错等异常路径也不能泄漏。
+  let vs = null;
+  let fs = null;
+  let prog = null;
+  let buf = null;
+  try {
+    vs = compile(gl, gl.VERTEX_SHADER, VS_SRC);
+    fs = compile(gl, gl.FRAGMENT_SHADER, FS_SRC);
+    prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(`program 链接失败: ${gl.getProgramInfoLog(prog)}`);
     }
-    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 24, 0);
-    gl.vertexAttribPointer(aCol, 4, gl.FLOAT, false, 24, 8);
-    gl.drawArrays(gl.TRIANGLES, 0, tris.length);
-  };
+    gl.useProgram(prog);
+    buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const aPos = gl.getAttribLocation(prog, "aPos");
+    const aCol = gl.getAttribLocation(prog, "aCol");
+    gl.enableVertexAttribArray(aPos);
+    gl.enableVertexAttribArray(aCol);
+    gl.viewport(0, 0, fbW, fbH);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearStencil(0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
-  // 全屏四边形（IR 坐标，drawTris 内部统一走 toNDC），供模板掩码后单次 alpha 合成用
-  const FULLSCREEN_QUAD = [
-    { x: 0, y: 0 }, { x: irW, y: 0 }, { x: irW, y: irH },
-    { x: 0, y: 0 }, { x: irW, y: irH }, { x: 0, y: irH },
-  ];
-
-  for (const inst of ir) {
-    const alpha = inst.opacity === undefined ? 1 : inst.opacity;
-
-    // fill 与 stroke 是两条独立的涂色路径：IR 允许同一指令同时带两者
-    // （ir/1：fill 与 stroke 至少其一，不是二选一），SVG/Canvas 都会各画一遍。
-    // 旧实现按 "fill 优先" 二选一：stroke-only 的 polygon 被三角化成实心填充、
-    // fill+stroke 的指令丢掉描边——与另两个渲染器分叉。现按语义分成两遍。
-    if (inst.fill !== undefined) {
-      const color = hexToRgbFloat(inst.fill);
-      let fillTris = [];
-      if (inst.op === "circle") fillTris = circleToTris(inst.cx, inst.cy, inst.r);
-      else if (inst.op === "polygon") fillTris = triangulate(inst.points);
-      else if (inst.op === "path") fillTris = triangulate(pathToPolyline(inst.segments));
-      if (fillTris.length > 0) drawTris(fillTris, color, alpha);
-    }
-
-    if (inst.stroke !== undefined) {
-      const color = hexToRgbFloat(inst.stroke);
-      if (inst.op === "circle") {
-        // 描边圆：环带三角互不重叠，直接混合即元素级语义
-        const ring = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
-        if (ring.length > 0) drawTris(ring, color, alpha);
-        continue;
+    /** 上传三角顶点并绘制（color [r,g,b] 0-1，alpha 0-1）。 */
+    const drawTris = (tris, color, alpha) => {
+      const verts = new Float32Array(tris.length * 6);
+      for (let i = 0; i < tris.length; i++) {
+        const [nx, ny] = toNDC(tris[i].x, tris[i].y, irW, irH);
+        verts[i * 6] = nx;
+        verts[i * 6 + 1] = ny;
+        verts[i * 6 + 2] = color[0];
+        verts[i * 6 + 3] = color[1];
+        verts[i * 6 + 4] = color[2];
+        verts[i * 6 + 5] = alpha;
       }
-      const strokeTris =
-        inst.op === "polygon"
-          ? strokeToTris(inst.points, inst.stroke_width, "butt", true)
-          : inst.op === "path"
-            ? strokeToTris(pathToPolyline(inst.segments), inst.stroke_width, inst.linecap, inst.closed === true)
-            : [];
-      if (strokeTris.length === 0) continue;
-      // 描边元素：三角化几何自重叠（关节扇叠四边形、弯折内侧重叠），
-      // 直接混合会重复涂 alpha。两遍法：① 关颜色写覆盖掩码；② 全屏四边形单次合成。
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.ALWAYS, 1, 0xff);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-      gl.colorMask(false, false, false, false);
-      drawTris(strokeTris, color, 1.0);
-      gl.colorMask(true, true, true, true);
-      gl.stencilFunc(gl.EQUAL, 1, 0xff);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      drawTris(FULLSCREEN_QUAD, color, alpha);
-      gl.disable(gl.STENCIL_TEST);
-      gl.clear(gl.STENCIL_BUFFER_BIT);
-    }
-  }
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(aCol, 4, gl.FLOAT, false, 24, 8);
+      gl.drawArrays(gl.TRIANGLES, 0, tris.length);
+    };
 
-  // 读回并垂直翻转（GL 行 0 = 底 → 图像行 0 = 顶）
-  const raw = new Uint8Array(fbW * fbH * 4);
-  gl.readPixels(0, 0, fbW, fbH, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-  const out = new Uint8Array(fbW * fbH * 4);
-  const rowBytes = fbW * 4;
-  for (let y = 0; y < fbH; y++) {
-    out.set(raw.subarray((fbH - 1 - y) * rowBytes, (fbH - y) * rowBytes), y * rowBytes);
-    for (let x = 0; x < fbW; x++) out[y * rowBytes + x * 4 + 3] = 255;
+    // 全屏四边形（IR 坐标，drawTris 内部统一走 toNDC），供模板掩码后单次 alpha 合成用
+    const FULLSCREEN_QUAD = [
+      { x: 0, y: 0 }, { x: irW, y: 0 }, { x: irW, y: irH },
+      { x: 0, y: 0 }, { x: irW, y: irH }, { x: 0, y: irH },
+    ];
+
+    for (const inst of ir) {
+      const alpha = inst.opacity === undefined ? 1 : inst.opacity;
+
+      // fill 与 stroke 是两条独立的涂色路径：IR 允许同一指令同时带两者
+      // （ir/1：fill 与 stroke 至少其一，不是二选一），SVG/Canvas 都会各画一遍。
+      // 旧实现按 "fill 优先" 二选一：stroke-only 的 polygon 被三角化成实心填充、
+      // fill+stroke 的指令丢掉描边——与另两个渲染器分叉。现按语义分成两遍。
+      if (inst.fill !== undefined) {
+        const color = hexToRgbFloat(inst.fill);
+        let fillTris = [];
+        if (inst.op === "circle") fillTris = circleToTris(inst.cx, inst.cy, inst.r);
+        else if (inst.op === "polygon") fillTris = triangulate(inst.points);
+        else if (inst.op === "path") fillTris = triangulate(pathToPolyline(inst.segments));
+        if (fillTris.length > 0) drawTris(fillTris, color, alpha);
+      }
+
+      if (inst.stroke !== undefined) {
+        const color = hexToRgbFloat(inst.stroke);
+        if (inst.op === "circle") {
+          // 描边圆：环带三角互不重叠，直接混合即元素级语义
+          const ring = ringToTris(inst.cx, inst.cy, inst.r, inst.stroke_width);
+          if (ring.length > 0) drawTris(ring, color, alpha);
+          continue;
+        }
+        const strokeTris =
+          inst.op === "polygon"
+            ? strokeToTris(inst.points, inst.stroke_width, "butt", true)
+            : inst.op === "path"
+              ? strokeToTris(pathToPolyline(inst.segments), inst.stroke_width, inst.linecap, inst.closed === true)
+              : [];
+        if (strokeTris.length === 0) continue;
+        // 描边元素：三角化几何自重叠（关节扇叠四边形、弯折内侧重叠），
+        // 直接混合会重复涂 alpha。两遍法：① 关颜色写覆盖掩码；② 全屏四边形单次合成。
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+        gl.colorMask(false, false, false, false);
+        drawTris(strokeTris, color, 1.0);
+        gl.colorMask(true, true, true, true);
+        gl.stencilFunc(gl.EQUAL, 1, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+        drawTris(FULLSCREEN_QUAD, color, alpha);
+        gl.disable(gl.STENCIL_TEST);
+        gl.clear(gl.STENCIL_BUFFER_BIT);
+      }
+    }
+
+    // 读回并垂直翻转（GL 行 0 = 底 → 图像行 0 = 顶）
+    const raw = new Uint8Array(fbW * fbH * 4);
+    gl.readPixels(0, 0, fbW, fbH, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    const out = new Uint8Array(fbW * fbH * 4);
+    const rowBytes = fbW * 4;
+    for (let y = 0; y < fbH; y++) {
+      out.set(raw.subarray((fbH - 1 - y) * rowBytes, (fbH - y) * rowBytes), y * rowBytes);
+      for (let x = 0; x < fbW; x++) out[y * rowBytes + x * 4 + 3] = 255;
+    }
+    return out;
+  } finally {
+    // 成功与异常路径都释放；未创建成功的项为 null（compile 内部会删掉自己失败的 shader）。
+    if (buf) gl.deleteBuffer(buf);
+    if (prog) gl.deleteProgram(prog);
+    if (fs) gl.deleteShader(fs);
+    if (vs) gl.deleteShader(vs);
   }
-  // 每次调用都新建 shader/program/buffer；不释放会在同一上下文重复渲染时持续累积。
-  gl.deleteProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  gl.deleteBuffer(buf);
-  return out;
 }
 
 /**
