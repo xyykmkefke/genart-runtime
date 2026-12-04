@@ -55,11 +55,8 @@ function packToPixels(pack) {
 /** SVG 字符串光栅化为 RGBA 像素（resvg）。 */
 function svgToPixels(svg, width, height) {
   const resvg = new Resvg(svg, { fitTo: { mode: "width", value: width } });
-  const png = resvg.render().asPng();
   // resvg 直接给像素更省事：render() 返回对象，可拿 RGBA
-  const raster = resvg.render();
-  const pixels = raster.pixels; // RGBA8
-  void png;
+  const pixels = resvg.render().pixels; // RGBA8
   if (pixels.length !== width * height * 4) {
     throw new Error(`resvg 像素尺寸不符: ${pixels.length} ≠ ${width}×${height}×4`);
   }

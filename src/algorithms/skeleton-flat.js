@@ -123,7 +123,7 @@ const ELLIPSE_SEGS = 48;
  * 把一个骨架按等比缩放映射进视口（render 坐标系内的子矩形），返回 IR 指令（不含背景）。
  * viewport: { x, y, width, height }；skeleton-flat 传全画布视口，输出与 v1.0.0 逐字节一致。
  */
-export function skeletonViewportIR(skeleton, colors, rng, pal, jitter, viewport) {
+export function skeletonViewportIR(skeleton, colors, rng, jitter, viewport) {
   const { canvas } = skeleton;
   const s = Math.min(viewport.width / canvas.width, viewport.height / canvas.height);
   const ox = viewport.x + (viewport.width - canvas.width * s) / 2;
@@ -222,7 +222,7 @@ export function generate(spec, render) {
   const rng = mulberry32(seed);
   const colors = assignColors(rng, pal);
   const ir = [backgroundRect(pal.background, render.width, render.height)];
-  ir.push(...skeletonViewportIR(skeleton, colors, rng, pal, jitter, { x: 0, y: 0, width: render.width, height: render.height }));
+  ir.push(...skeletonViewportIR(skeleton, colors, rng, jitter, { x: 0, y: 0, width: render.width, height: render.height }));
   return ir;
 }
 

@@ -13,6 +13,7 @@
  */
 import { mulberry32, range, intRange } from "../prng.js";
 import { getPalette, mixHex, PALETTES } from "../palette.js";
+import { round4 } from "./util.js";
 
 export const ALGORITHM = { id: "radial-petals", version: "1.0.0" };
 
@@ -47,11 +48,6 @@ export function validateParams(params) {
     throw new Error(`存在未定义的参数: ${unknown.join(", ")}`);
   }
   return out;
-}
-
-/** 坐标统一保留 4 位小数，保证 SVG 序列化与数值路径完全一致。 */
-function round4(v) {
-  return Math.round(v * 10000) / 10000;
 }
 
 /**

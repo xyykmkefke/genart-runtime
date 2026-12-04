@@ -10,14 +10,6 @@ import { renderSVG } from "../src/renderers/svg.js";
 import { renderCanvas } from "../src/renderers/canvas.js";
 import { sampleCompare, boxBlurRGBA } from "../src/gates.js";
 
-const spec = (over = {}) => ({
-  algorithm: "flow-field",
-  seed: 42,
-  params: { curves: 800, steps: 48, stepLen: 3, palette: "dorian" },
-  render: { target: svg => svg, ...{} },
-  ...over,
-});
-
 async function main() {
   const { sampleCompare, boxBlurRGBA } = await import("../src/gates.js");
   const W = 800;
