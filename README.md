@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（46 作品含 4 幅动画、11 幅骨架插画与 3 幅多主体组合）、动画时序规范、骨架 schema，测试 89 项全绿，门禁 34 包全过。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（47 作品含 4 幅动画、11 幅骨架插画与 4 幅多主体组合）、动画时序规范、骨架 schema，测试 125 项全绿，门禁 34 包全过。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -12,7 +12,7 @@
 
 ```bash
 npm install
-npm test               # 82 项测试
+npm test               # 125 项测试
 npm run verify         # 三渲染器验收：G1-G7 门禁 + 坏作品筛查 → examples/m0-report.json
 npm run build:gallery  # 产出 dist/gallery.html（单文件，无外部请求）
 npm run build:pwa      # 产出 dist/pwa/（多文件 PWA：可安装、离线缓存、实验室面板）
@@ -24,7 +24,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 ## 画廊
 
-双击打开 `dist/gallery.html` 即用：**46 幅内嵌作品包**（含 4 幅动画、11 幅骨架扁平插画与 3 幅多主体组合）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
+双击打开 `dist/gallery.html` 即用：**47 幅内嵌作品包**（含 4 幅动画、11 幅骨架扁平插画与 4 幅多主体组合）在打开时由确定性算法即时渲染。点开详情可**重摇种子**（浏览器端重签指纹再渲染）、**播放/暂停动画**、**导出 SVG / PNG / .art.json**。
 
 单文件原则：JS 内联、作品包内联、无外部请求——双击打开或任意静态托管都能用。
 
@@ -38,7 +38,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 注意：SW 仅在 http(s) 或 localhost 下注册（file:// 打开时页面仍可正常使用，只是不安装/不离线缓存）。
 
-## 七个算法
+## 十个算法
 
 | 算法 | 画风 | 对 IR 的压力测试点 |
 |---|---|---|
@@ -51,6 +51,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | `bezier-ribbons` | 闭合月牙彩带 | **path fill 模式首个真实覆盖**、凹多边形耳切、贝塞尔凸包性质 |
 | `orbit-petals` | 轨道花瓣（动画） | **时序扩展首个实现**：骨架固定姿态随时间（RNG 与 t 无关）、整圈旋转 + 分层呼吸保证 f(0)≡f(1) |
 | `skeleton-flat` | 骨架扁平插画（可验证文生图） | **语义层首个实现**：骨架 JSON 进 params 参与指纹，seed 只控风格（配色+细节抖动），同骨架异 seed 换外衣 |
+| `skeleton-combo` | 骨架多主体插画（P3b） | 骨架数组按 row/column 布局，每主体独立子随机流选色；主体顺序/layout/gap 进指纹 |
 
 每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
@@ -161,15 +162,15 @@ src/
   browser-entry.js       浏览器运行时入口（重摇种子 / 渲染 / 导出 / 画廊装配）
 tools/
   verify.mjs             验收总控：三渲染器 + G1-G7 + 坏作品筛查 + 报告
-  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（46 作品）
+  build-gallery.mjs      esbuild 打包 → 注入单文件 dist/gallery.html（47 作品）
   build-pwa.mjs          esbuild 打包 → 多文件 PWA（dist/pwa/，含实验室面板与 SW）
   curated-works.mjs      画廊/PWA 共用的 42 件展品清单（单一事实来源）
   gallery-preview.mjs    画廊交付物核验：抽包验指纹 + 缩略拼图
   validate-package.mjs   三层校验 CLI（schema / 结构 / 指纹+算法参数）
   diagnose-*.mjs         差异根因诊断链（M1/M4）
-test/                    node --test，82 项
+test/                    node --test，125 项
 dist/
-  gallery.html           画廊单文件产物（46 作品含 4 动画 + 11 骨架插画 + 3 多主体，构建生成，已入库可直接打开）
+  gallery.html           画廊单文件产物（47 作品含 4 动画 + 11 骨架插画 + 4 多主体，构建生成，已入库可直接打开）
   pwa/                   PWA 多文件产物（index.html + runtime.js + sw.js + manifest + 图标，构建生成，已入库）
 examples/                hero-* 三渲染器产物 + m0-report.json + gallery-preview.png
 ```
