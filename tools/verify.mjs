@@ -190,10 +190,14 @@ for (const spec of sampleSpecs()) {
   // headless-gl 无可靠 MSAA → 2× 分辨率上下文渲染同一 IR 后块平均降采样（软件模拟 MSAA）
   const SS = 2;
   const glCtx = await createGLContext(pack.render.width * SS, pack.render.height * SS);
-  const webglHi = renderWebGL(ir, glCtx, pack.render);
-  const webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
-  // 每包一个 headless-gl 上下文；渲染完立即销毁，避免 34 个上下文累积显存/内存。
-  disposeGLContext(glCtx);
+  // 每包一个 headless-gl 上下文；成功/异常路径都销毁，避免 34 个上下文累积显存/内存。
+  let webglPix;
+  try {
+    const webglHi = renderWebGL(ir, glCtx, pack.render);
+    webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
+  } finally {
+    disposeGLContext(glCtx);
+  }
   const blur = (pix) => boxBlurRGBA(pix, pack.render.width, pack.render.height, WEBGL_BLUR_RADIUS);
   const cmpGlSvg = sampleCompare(blur(svgPix), blur(webglPix), {
     width: pack.render.width,
