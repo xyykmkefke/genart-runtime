@@ -135,10 +135,29 @@ export function verifyPackage(pack) {
   if (!pack.params || typeof pack.params !== "object" || Array.isArray(pack.params)) {
     errors.push("params 必须是对象");
   }
+  // id 在 schema 里是 minLength 1 的字符串；algorithm.id pattern 见 schema。
+  if (typeof pack.id !== "string" || pack.id.length === 0) {
+    errors.push(`id 必须是非空字符串，收到 ${JSON.stringify(pack.id)}`);
+  }
+  if (alg && typeof alg.id === "string" && !/^[a-z0-9][a-z0-9-]*$/.test(alg.id)) {
+    errors.push(`algorithm.id 必须匹配 ^[a-z0-9][a-z0-9-]*$，收到 ${JSON.stringify(alg.id)}`);
+  }
   if (errors.length > 0) return { ok: false, errors };
 
   const animCheck = validateAnimation(pack.animation);
   if (!animCheck.ok) return { ok: false, errors: animCheck.errors };
+
+  // G1：运行时必须拒绝未注册算法；带 animation 的包必须由实现了 generateFrame 的算法渲染
+  // （spec §4 组合矩阵）。否则包能通过结构与指纹校验，直到 renderFrame 才抛错。
+  let algo;
+  try {
+    algo = getAlgorithm(alg.id);
+  } catch (e) {
+    return { ok: false, errors: [e.message] };
+  }
+  if (pack.animation !== undefined && typeof algo.generateFrame !== "function") {
+    return { ok: false, errors: [`算法 "${alg.id}" 未实现 generateFrame，不能声明 animation`] };
+  }
 
   let fp;
   try {

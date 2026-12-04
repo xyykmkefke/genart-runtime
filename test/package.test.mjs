@@ -90,3 +90,41 @@ test("缺省 params 自动补默认值并写进包", () => {
   const pack = buildPackage({ seed: 1, params: {}, render: { target: "svg", width: 400, height: 400 } });
   assert.deepEqual(pack.params, { symmetry: 8, layers: 5, palette: "dorian" });
 });
+
+test("verifyPackage 对齐 schema/G1：id、algorithm.id 与 animation 能力", () => {
+  // 差分实测（ajv vs verifyPackage）曾有三处分歧：id 数字/空串、algorithm.id 大写、
+  // 静态算法声明 animation（spec §4 要求 G1 拒绝）以及未注册算法。
+  const tamper = (mut) => {
+    const p = JSON.parse(canonicalJSON(buildPackage(baseSpec())));
+    mut(p);
+    p.fingerprint = fingerprintOf(p);
+    return verifyPackage(p);
+  };
+  for (const [name, mut, re] of [
+    ["id 数字", (p) => { p.id = 123; }, /id/],
+    ["id 空串", (p) => { p.id = ""; }, /id/],
+    ["algorithm.id 大写", (p) => { p.algorithm.id = "Bad_ID"; }, /algorithm\.id/],
+  ]) {
+    const r = tamper(mut);
+    assert.equal(r.ok, false, `${name} 必须被拒绝`);
+    assert.ok(r.errors.some((e) => re.test(e)), `${name}: ${r.errors.join("; ")}`);
+  }
+  // animation + 无 generateFrame 的算法
+  const staticPack = JSON.parse(
+    canonicalJSON(buildPackage({ algorithm: "packed-circles", seed: 1, params: {}, render: { target: "svg", width: 100, height: 100 } }))
+  );
+  staticPack.animation = { fps: 30, frames: 60 };
+  staticPack.fingerprint = fingerprintOf(staticPack);
+  const anim = verifyPackage(staticPack);
+  assert.equal(anim.ok, false);
+  assert.ok(anim.errors.some((e) => /generateFrame/.test(e)), anim.errors.join("; "));
+  // 未注册算法
+  const unknown = JSON.parse(canonicalJSON(buildPackage(baseSpec())));
+  unknown.algorithm = { id: "not-registered", version: "1.0.0" };
+  unknown.fingerprint = fingerprintOf(unknown);
+  const unk = verifyPackage(unknown);
+  assert.equal(unk.ok, false);
+  assert.ok(unk.errors.some((e) => /未知算法/.test(e)), unk.errors.join("; "));
+  // 正常包仍然通过
+  assert.deepEqual(verifyPackage(buildPackage(baseSpec())), { ok: true, errors: [] });
+});
