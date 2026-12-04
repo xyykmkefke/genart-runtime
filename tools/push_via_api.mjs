@@ -4,9 +4,11 @@
  * 前提: gh 已登录；远端分支不存在（空仓库或新分支）。
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { treeEntriesFromLsFiles, assertBlobSize } from "./push-tree.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -59,17 +61,19 @@ try {
   console.log(`bootstrap commit ${head}`);
 }
 
-const files = execFileSync("git", ["-c", "core.quotepath=false", "ls-files"], { cwd: ROOT, encoding: "utf8" })
-  .trim()
-  .split("\n");
-console.log(`push_via_api: ${files.length} 个文件 → ${repo}@${branch}`);
+// ls-files -s 带上 mode：可执行位要保留，符号链接必须拒绝（见 push-tree.mjs）。
+const lsFiles = execFileSync("git", ["-c", "core.quotepath=false", "ls-files", "-s"], { cwd: ROOT, encoding: "utf8" });
+const entries = treeEntriesFromLsFiles(lsFiles);
+console.log(`push_via_api: ${entries.length} 个文件 → ${repo}@${branch}`);
 
 const tree = [];
-for (const f of files) {
-  const content = readFileSync(join(ROOT, f)).toString("base64");
+for (const { path, mode } of entries) {
+  const abs = join(ROOT, path);
+  assertBlobSize(path, statSync(abs).size);
+  const content = readFileSync(abs).toString("base64");
   const { sha } = gh("blobs", { content, encoding: "base64" });
-  tree.push({ path: f.replace(/\\/g, "/"), mode: "100644", type: "blob", sha });
-  process.stdout.write(`  blob ${f} ✓\n`);
+  tree.push({ path, mode, type: "blob", sha });
+  process.stdout.write(`  blob ${path} ✓\n`);
 }
 
 const { sha: treeSha } = gh("trees", { tree });
