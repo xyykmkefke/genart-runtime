@@ -75,7 +75,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | G6 不越界 | 顶点区间按描边半宽收缩 + AA 容差 0.5 | 34/34 过 |
 | G7 版本兼容 | 包 vs 运行时算法主版本一致 | 34/34 过 |
 
-**门禁有效性已验证**：故意构造的三类坏作品（隐身画→G5、越界圆→G6、超前版本→G7）全部被筛掉（见 `examples/m0-report.json` 的 badWorks）。
+**门禁有效性已验证**：故意构造的四类坏作品（隐身画→G5、越界圆→G6、超前版本→G7、静态算法声明 animation→G1）全部被筛掉（见 `examples/m0-report.json` 的 badWorks）。
 
 ## 格式规范
 

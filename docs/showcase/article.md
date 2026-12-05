@@ -38,7 +38,7 @@
 
 - **10 算法 / 5 调色板 / 3 渲染器**（SVG / Canvas2D / WebGL），同一份与渲染器无关的几何指令集由三个后端各自消费（来源：`genart-runtime/README.md`）；
 - **指纹 = SHA256(规范化 JSON)**：键字典序 canonical JSON + 纯 JS 同步 SHA-256，浏览器与 Node 走同一份指纹代码，同输入跨环境逐字节同图（G3 门禁：同渲染器双次渲染逐字节全等）（来源：`genart-runtime/README.md`）；
-- **G1–G7 七道质量门禁**：格式与指纹、复现性、跨渲染器一致性（SVG vs Canvas 失配率实测 0）、对比度地板、越界检查、版本兼容。当前 34 包门禁全过，且 4 个故意构造的坏作品（隐身画、越界圆、超前版本）全部被正确筛掉（来源：`genart-runtime/examples/m0-report.json`，gates 数组 34 项，allPass=true）；
+- **G1–G7 七道质量门禁**：格式与指纹、复现性、跨渲染器一致性（SVG vs Canvas 失配率实测 0）、对比度地板、越界检查、版本兼容。当前 34 包门禁全过，且 4 个故意构造的坏作品（隐身画、越界圆、超前版本、静态算法声明 animation）全部被正确筛掉（来源：`genart-runtime/examples/m0-report.json`，gates 数组 34 项，allPass=true）；
 - 所有随机性来自 seed 派生的确定性 PRNG，禁止 `Math.random()` 与 `Date`——这是"同输入同图"能成立的前提。
 
 ### 第 2 层 · text2skeleton：语义层
