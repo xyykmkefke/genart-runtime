@@ -30,8 +30,16 @@ export function renderSVG(ir, { width, height } = {}) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error(`renderSVG: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
   }
+  // 渲染器是公开 API：非数组 IR / 数组里混入 null 旧实现抛 "ir is not iterable" /
+  // "Cannot read properties of null"，与 Canvas/WebGL 同口径报字段错误。
+  if (!Array.isArray(ir)) {
+    throw new Error(`renderSVG: ir 必须是指令数组，收到 ${JSON.stringify(ir)}`);
+  }
   const parts = [];
   for (const inst of ir) {
+    if (!inst || typeof inst !== "object") {
+      throw new Error(`renderSVG: 指令必须是对象，收到 ${JSON.stringify(inst)}`);
+    }
     if (inst.op === "circle") {
       parts.push(
         `<circle cx="${f(inst.cx)}" cy="${f(inst.cy)}" r="${f(inst.r)}"${paintAttrs(inst)}/>`

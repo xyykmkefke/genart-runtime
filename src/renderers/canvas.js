@@ -46,10 +46,17 @@ export function renderCanvas(ir, ctx, { width, height } = {}) {
     throw new Error(`renderCanvas: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
   }
   ctx.clearRect(0, 0, width, height);
+  // 渲染器是公开 API：非数组 IR / 数组里混入 null 旧实现抛裸 TypeError，与 SVG/WebGL 同口径。
+  if (!Array.isArray(ir)) {
+    throw new Error(`renderCanvas: ir 必须是指令数组，收到 ${JSON.stringify(ir)}`);
+  }
   // 整个 IR 共用一块离屏画布，仅在出现 fill+stroke+opacity 时惰性创建；false = 已尝试且失败。
   let scratch = null;
   let scratchCtx = null;
   for (const inst of ir) {
+    if (!inst || typeof inst !== "object") {
+      throw new Error(`renderCanvas: 指令必须是对象，收到 ${JSON.stringify(inst)}`);
+    }
     const groupOpacity =
       inst.opacity !== undefined &&
       inst.opacity < 1 &&

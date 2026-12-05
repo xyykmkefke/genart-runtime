@@ -250,6 +250,10 @@ export function renderWebGL(ir, ctx, render = {}) {
   if (!Number.isFinite(irW) || !Number.isFinite(irH) || irW <= 0 || irH <= 0) {
     throw new Error(`renderWebGL: render.width/height 必须是正数，收到 ${JSON.stringify({ width: irW, height: irH })}`);
   }
+  // 渲染器是公开 API：非数组 IR / 数组里混入 null 旧实现抛裸 TypeError，与 SVG/Canvas 同口径。
+  if (!Array.isArray(ir)) {
+    throw new Error(`renderWebGL: ir 必须是指令数组，收到 ${JSON.stringify(ir)}`);
+  }
 
   // 资源在 try 外声明、finally 统一释放：链接失败/绘制抛错等异常路径也不能泄漏。
   let vs = null;
@@ -304,6 +308,14 @@ export function renderWebGL(ir, ctx, render = {}) {
     ];
 
     for (const inst of ir) {
+      if (!inst || typeof inst !== "object") {
+        throw new Error(`renderWebGL: 指令必须是对象，收到 ${JSON.stringify(inst)}`);
+      }
+      // 未知 op 必须与 SVG/Canvas 一样抛错：旧实现静默跳过，同一非法 IR 在 WebGL
+      // 上渲染成空白、在另两个后端抛错，行为分叉且 G4 抓不到。
+      if (inst.op !== "circle" && inst.op !== "polygon" && inst.op !== "path") {
+        throw new Error(`WebGL 渲染器不支持的 op: ${inst.op}`);
+      }
       const alpha = inst.opacity === undefined ? 1 : inst.opacity;
 
       // fill 与 stroke 是两条独立的涂色路径：IR 允许同一指令同时带两者

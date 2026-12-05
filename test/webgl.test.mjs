@@ -141,6 +141,13 @@ test("renderWebGL 输入校验：缺 ctx/render 报明确错误而非 TypeError"
   const { gl } = fakeGL();
   assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, undefined), /renderWebGL.*render/);
   assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, { width: 0, height: 10 }), /renderWebGL.*render/);
+  // 容器/元素入参：null/undefined/对象必须报字段错误而非裸 TypeError。
+  for (const bad of [null, undefined, {}, "x"]) {
+    assert.throws(() => renderWebGL(bad, { gl, width: 10, height: 10 }, { width: 10, height: 10 }), /renderWebGL.*ir 必须是指令数组/);
+  }
+  assert.throws(() => renderWebGL([null], { gl, width: 10, height: 10 }, { width: 10, height: 10 }), /renderWebGL.*指令必须是对象/);
+  // 未知 op 与 SVG/Canvas 同口径抛错（旧实现静默渲染空白）。
+  assert.throws(() => renderWebGL([{ op: "nope" }], { gl, width: 10, height: 10 }, { width: 10, height: 10 }), /不支持的 op: nope/);
 });
 
 test("downsample2x：均匀色块 2×2 平均后保持", () => {

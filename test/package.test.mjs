@@ -41,6 +41,16 @@ test("非法 seed / render 被拒绝", () => {
   assert.throws(() => buildPackage({ ...baseSpec(), seed: -1 }));
   assert.throws(() => buildPackage({ ...baseSpec(), render: { target: "ascii", width: 8, height: 8 } }));
   assert.throws(() => buildPackage({ ...baseSpec(), render: { target: "svg", width: 0, height: 8 } }));
+  // 容器入参：null/undefined/数组旧实现抛裸 destructure / read TypeError。
+  for (const bad of [null, undefined, []]) {
+    assert.throws(() => buildPackage(bad), /buildPackage: options 必须是对象/);
+  }
+});
+
+test("verifyPackage 对非对象入参返回错误报告而非裸 TypeError", () => {
+  for (const bad of [null, undefined, [], "x"]) {
+    assert.deepEqual(verifyPackage(bad), { ok: false, errors: ["pack 必须是对象"] });
+  }
 });
 
 test("seed/render 上界与 schema 对齐：越界输入不能产出自家 schema 拒绝的包", () => {
