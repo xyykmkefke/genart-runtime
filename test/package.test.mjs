@@ -44,6 +44,7 @@ test("非法 seed / render 被拒绝", () => {
   // 容器入参：null/undefined/数组旧实现抛裸 destructure / read TypeError。
   for (const bad of [null, undefined, []]) {
     assert.throws(() => buildPackage(bad), /buildPackage: options 必须是对象/);
+    assert.throws(() => fingerprintOf(bad), /fingerprintOf: 参数必须是对象/);
   }
 });
 

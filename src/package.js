@@ -29,7 +29,12 @@ function sortKeys(v) {
 }
 
 /** 计算指纹。animation 缺省时不参与（与旧包指纹兼容），存在时纳入。 */
-export function fingerprintOf({ seed, algorithm, params, render, animation }) {
+export function fingerprintOf(input) {
+  // 公开 API：null/undefined/数组旧实现抛裸 destructure TypeError。
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error(`fingerprintOf: 参数必须是对象，收到 ${JSON.stringify(input)}`);
+  }
+  const { seed, algorithm, params, render, animation } = input;
   const core = { seed, algorithm, params, render };
   if (animation !== undefined) core.animation = animation;
   return `sha256:${sha256Hex(canonicalJSON(core))}`;

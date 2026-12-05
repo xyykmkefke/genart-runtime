@@ -141,6 +141,7 @@ test("renderWebGL 输入校验：缺 ctx/render 报明确错误而非 TypeError"
   const { gl } = fakeGL();
   assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, undefined), /renderWebGL.*render/);
   assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, { width: 0, height: 10 }), /renderWebGL.*render/);
+  assert.throws(() => renderWebGL(ir, { gl, width: 10, height: 10 }, null), /renderWebGL.*render 必须是/);
   // 容器/元素入参：null/undefined/对象必须报字段错误而非裸 TypeError。
   for (const bad of [null, undefined, {}, "x"]) {
     assert.throws(() => renderWebGL(bad, { gl, width: 10, height: 10 }, { width: 10, height: 10 }), /renderWebGL.*ir 必须是指令数组/);

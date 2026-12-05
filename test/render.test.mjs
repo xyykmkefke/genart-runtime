@@ -56,6 +56,10 @@ test("渲染器输入校验：缺省/非法 render 与 ctx 报字段错误而非
   }
   assert.throws(() => renderSVG([null], { width: 10, height: 10 }), /renderSVG.*指令必须是对象/);
   assert.throws(() => renderCanvas([null], { ...ctx }, { width: 10, height: 10 }), /renderCanvas.*指令必须是对象/);
+  // options 传 null 也必须报字段错误（默认参数 = {} 对 null 不生效）。
+  assert.throws(() => renderSVG(ir, null), /renderSVG.*render 必须是/);
+  assert.throws(() => renderCanvas(ir, { ...ctx }, null), /renderCanvas.*render 必须是/);
+  assert.throws(() => validateIR(ir, null), /validateIR.*render 必须是/);
   assert.match(renderSVG(ir, { width: 10, height: 10 }), /width="10"/);
 });
 
