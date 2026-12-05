@@ -1,7 +1,7 @@
-/* genart PWA Service Worker（genart-pwa-bdcbf16b）
+/* genart PWA Service Worker（genart-pwa-8a86d75f）
  * 预缓存应用壳，cache-first：离线打开即完整画廊。
  * 作品渲染全在本地确定性完成，无任何网络请求依赖。 */
-var CACHE = "genart-pwa-bdcbf16b";
+var CACHE = "genart-pwa-8a86d75f";
 var PRECACHE = ["./","./index.html","./runtime.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 var CACHE_PREFIX = "genart-pwa-";
 

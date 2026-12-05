@@ -212,6 +212,17 @@ test("stroke 贴边：schema 合法骨架的描边墨迹也不得越界（非 ji
   validateIR(ir, RENDER);
   const g6 = checkBounds(ir, RENDER);
   assert.ok(g6.ok, `描边墨迹越界: ${JSON.stringify(g6.violations)}`);
+  // square 线帽的角点距端点 √2·half，只按半宽夹取会少算 0.414·half（G6 收紧后随机 300 例命中 3 例）。
+  const skSq = {
+    canvas: { width: 800, height: 800 },
+    parts: [{ id: "edge", role: "body", width: 40, linecap: "square", segments: [{ c: "M", x: 5, y: 400 }, { c: "L", x: 795, y: 400 }] }],
+  };
+  validateSkeleton(skSq);
+  const packSq = buildPackage({ algorithm: "skeleton-flat", seed: 42, params: { skeleton: skSq }, render: RENDER });
+  const irSq = getAlgorithm("skeleton-flat").generate(packSq, packSq.render);
+  validateIR(irSq, RENDER);
+  const g6sq = checkBounds(irSq, RENDER);
+  assert.ok(g6sq.ok, `square 帽墨迹越界: ${JSON.stringify(g6sq.violations)}`);
 });
 
 // ————— P3b: skeleton-combo 多主体（骨架数组并排） —————

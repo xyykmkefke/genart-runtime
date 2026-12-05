@@ -254,7 +254,31 @@ export function checkBounds(ir, render = {}) {
     } else if (inst.op === "polygon") {
       for (const p of inst.points) checkPoint(p.x, p.y, margin, `#${i} polygon 顶点`);
     } else if (inst.op === "path") {
-      for (const s of inst.segments) checkPoint(s.x, s.y, margin, `#${i} path 顶点`);
+      // 墨迹外延不只在顶点处等于半宽：
+      // - square 线帽在端点沿切线外延半宽，角点距端点 √2·半宽；
+      // - Q 曲线弧身可能比两端点更外，控制点出界时整段墨迹可能越界。
+      // 旧实现只查段端点、按半宽收缩，两类越界都能漏过（G6 假阴性）。
+      const capMargin = inst.linecap === "square" && inst.closed !== true ? margin * Math.SQRT2 : margin;
+      let prev = null;
+      for (let k = 0; k < inst.segments.length; k++) {
+        const s = inst.segments[k];
+        const isCap = inst.closed !== true && (k === 0 || k === inst.segments.length - 1);
+        checkPoint(s.x, s.y, isCap ? capMargin : margin, `#${i} path 顶点`);
+        if (s.c === "Q" && prev) {
+          // t=1/8..7/8 采样弧身；贝塞尔曲线在控制点与端点凸包内，采样点即实际墨迹。
+          for (let q = 1; q <= 7; q++) {
+            const t = q / 8;
+            const mt = 1 - t;
+            checkPoint(
+              mt * mt * prev.x + 2 * mt * t * s.cx + t * t * s.x,
+              mt * mt * prev.y + 2 * mt * t * s.cy + t * t * s.y,
+              margin,
+              `#${i} path 曲线`
+            );
+          }
+        }
+        prev = { x: s.x, y: s.y };
+      }
     }
   });
   return { ok: violations.length === 0, checked: ir.length, violations, tolerance: aaTolerance };

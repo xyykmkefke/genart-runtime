@@ -82,6 +82,29 @@ test("G6 负例：出界圆与出界路径必须被筛掉", () => {
   assert.equal(g6b.ok, false);
 });
 
+test("G6 负例：Q 曲线弧身出界（控制点在画布外）必须被筛掉", () => {
+  // 回归：旧实现只查段端点，M(10,50) Q(500,50)(90,50) 的端点在界内但弧身 x≈275 出界。
+  const qBad = checkBounds(
+    [BG, { op: "path", segments: [{ c: "M", x: 10, y: 50 }, { c: "Q", cx: 500, cy: 50, x: 90, y: 50 }], stroke: "#5aa9e6", stroke_width: 2 }],
+    { width: 100, height: 100 }
+  );
+  assert.equal(qBad.ok, false);
+  // 控制点在界内的平缓曲线仍然通过（不误报）
+  const qOk = checkBounds(
+    [BG, { op: "path", segments: [{ c: "M", x: 10, y: 50 }, { c: "Q", cx: 50, cy: 20, x: 90, y: 50 }], stroke: "#5aa9e6", stroke_width: 2 }],
+    { width: 100, height: 100 }
+  );
+  assert.equal(qOk.ok, true);
+});
+
+test("G6 负例：square 线帽角点外延 √2·半宽必须计入", () => {
+  const base = { op: "path", segments: [{ c: "M", x: 5, y: 50 }, { c: "L", x: 95, y: 50 }], stroke: "#5aa9e6", stroke_width: 10 };
+  // butt 帽端点在半宽边界上，恰好通过
+  assert.equal(checkBounds([BG, { ...base, linecap: "butt" }], { width: 100, height: 100 }).ok, true);
+  // square 帽角点距端点 √2·5≈7.07，x=5 处超出
+  assert.equal(checkBounds([BG, { ...base, linecap: "square" }], { width: 100, height: 100 }).ok, false);
+});
+
 test("G6 描边半宽计入：贴边细线不误报、粗线出界被抓", () => {
   // 1px 线在 x=99.5 处：半宽 0.5 + AA 容差 0.5 = 100.0 恰好不报
   const g6ok = checkBounds([BG, { op: "path", segments: [{ c: "M", x: 0, y: 50 }, { c: "L", x: 99.5, y: 50 }], stroke: "#5aa9e6", stroke_width: 1 }], { width: 100, height: 100 });
