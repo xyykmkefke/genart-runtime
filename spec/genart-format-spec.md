@@ -124,14 +124,21 @@ fingerprint = "sha256:" + hex( SHA256( canonicalJSON({ seed, algorithm, params, 
 - `stroke` 必须带正数 `stroke_width`；
 - `linecap` ∈ `butt`(默认) / `round` / `square`；`linejoin` ∈ `miter`(默认) / `round` / `bevel`；
   仅对 stroke 生效。**流场类高频拐弯的折线必须用 `round`**（见 §8 教训 2）；
-- `opacity` 是**元素级语义**：同时作用于 fill 与 stroke（对应 SVG `opacity` 属性 / Canvas
-  `ctx.globalAlpha`），范围 [0,1]。
+- `opacity` 是**元素级语义**：同时作用于 fill 与 stroke，元素内不重复混色（对应 SVG
+  `opacity` 属性；Canvas 若同时有 fill 与 stroke，须先离屏合成再整体以 `ctx.globalAlpha`
+  叠加，不能对两遍涂色各加一次 alpha），范围 [0,1]；
+- `linejoin=miter` 的 `miterlimit` 统一取 **4**（SVG 默认值）；Canvas 默认是 10，渲染器
+  必须显式设置，否则尖锐折返会出现比 SVG 更长的尖峰。
 
 ### 6.3 渲染器实现要求（防坑清单，均有实测教训背书）
 
 1. **stroke-only 的指令必须输出 `fill="none"`**——SVG 规范的 fill 默认值是黑色，
    严格 SVG 光栅化器（resvg 等）会把开放路径闭合成区域填黑（教训 1）；
-2. 其余见 §8。
+2. **fill+stroke 的 `opacity` 必须按组合成**——Canvas 逐遍 `globalAlpha` 会让重叠区
+   混合两次（实测差异 9.3%）；需离屏画全不透明元素再整体叠加；
+3. **`miterLimit` 显式对齐 4**——Canvas 默认 10，尖锐折返的 miter 尖峰与 SVG 不一致
+   （实测差异 3.76%）；
+4. 其余见 §8。
 
 ## 7. 门禁概览
 
