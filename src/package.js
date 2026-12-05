@@ -58,7 +58,12 @@ export function validateAnimation(animation) {
  * 从原始字段构建完整作品包。
  * @param {object} opts { seed, algorithm? (id，默认 radial-petals), params, render: {target,width,height}, animation? {fps,frames} }
  */
-export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", params, render, animation }) {
+export function buildPackage(options) {
+  // 公开 API：null/undefined/数组入参旧实现抛裸 destructure TypeError，看不出调用参数。
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error(`buildPackage: options 必须是对象，收到 ${JSON.stringify(options)}`);
+  }
+  const { seed, algorithm: algorithmId = "radial-petals", params, render, animation } = options;
   // seed 上界与 spec/genart-1.schema.json 对齐（0–4294967295）。超过 32 位的数会被
   // mulberry32 的 >>>0 截断：声明的 seed 与实际随机流不一致，且产出包过不了自家 schema。
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -100,6 +105,11 @@ export function buildPackage({ seed, algorithm: algorithmId = "radial-petals", p
 
 /** 校验一份已存在的作品包（G1/G2 的执行体）。 */
 export function verifyPackage(pack) {
+  // 公开 API：null/undefined/数组入参旧实现读 pack.format 抛裸 TypeError；
+  // 校验器应返回报告而不是崩溃。
+  if (!pack || typeof pack !== "object" || Array.isArray(pack)) {
+    return { ok: false, errors: ["pack 必须是对象"] };
+  }
   const errors = [];
   if (pack.format !== FORMAT) errors.push(`format 应为 ${FORMAT}，收到 ${JSON.stringify(pack.format)}`);
   for (const key of ["id", "seed", "algorithm", "params", "render", "fingerprint"]) {

@@ -48,6 +48,14 @@ test("渲染器输入校验：缺省/非法 render 与 ctx 报字段错误而非
   assert.throws(() => renderSVG(ir, { width: 0, height: 10 }), /renderSVG/);
   assert.throws(() => renderCanvas(ir, { clearRect() {} }, undefined), /renderCanvas/);
   assert.throws(() => renderCanvas(ir, undefined, { width: 10, height: 10 }), /renderCanvas.*ctx/);
+  // 容器/元素入参：null、undefined、对象、数组里的 null 都必须报字段错误而非裸 TypeError。
+  const ctx = { clearRect() {}, save() {}, restore() {}, beginPath() {}, arc() {}, closePath() {}, fill() {}, stroke() {}, moveTo() {} };
+  for (const bad of [null, undefined, {}, "x"]) {
+    assert.throws(() => renderSVG(bad, { width: 10, height: 10 }), /renderSVG.*ir 必须是指令数组/);
+    assert.throws(() => renderCanvas(bad, { ...ctx }, { width: 10, height: 10 }), /renderCanvas.*ir 必须是指令数组/);
+  }
+  assert.throws(() => renderSVG([null], { width: 10, height: 10 }), /renderSVG.*指令必须是对象/);
+  assert.throws(() => renderCanvas([null], { ...ctx }, { width: 10, height: 10 }), /renderCanvas.*指令必须是对象/);
   assert.match(renderSVG(ir, { width: 10, height: 10 }), /width="10"/);
 });
 
