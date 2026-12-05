@@ -121,3 +121,60 @@ test("G4 跨渲染回归：packed-circles 误差 < 1%", () => {
   const cmp = crossRenderCheck("packed-circles", { minR: 3, maxR: 20, attempts: 1500, palette: "nocturne" }, 42);
   assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
 });
+
+// —— 原始 IR 的跨渲染回归（不经过算法，专打 spec 允许但算法未使用的组合） ——
+function crossRenderIR(ir, width, height) {
+  validateIR(ir, { width, height });
+  const svg = renderSVG(ir, { width, height });
+  const svgPix = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().pixels;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  renderCanvas(ir, ctx, { width, height });
+  const canvasPix = ctx.getImageData(0, 0, width, height).data;
+  return sampleCompare(
+    boxBlurRGBA(svgPix, width, height, 2),
+    boxBlurRGBA(canvasPix, width, height, 2),
+    { width, height, stride: 4, maxDelta: 24 }
+  );
+}
+
+test("G4 回归：fill+stroke+opacity 按元素级组不透明度合成（Canvas 不得对两遍涂色各加一次 alpha）", () => {
+  // 回归：Canvas 旧实现 fill、stroke 各按 globalAlpha 涂一遍，重叠区被混合两次；
+  // 实测该组合 SVG vs Canvas 差异 9.32%（阈值 1%）。现在改为离屏合成后再整体透明。
+  const W = 200, H = 200;
+  const ir = [
+    { op: "polygon", points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], fill: "#101418" },
+    { op: "circle", cx: 100, cy: 100, r: 60, fill: "#ff4d6d", stroke: "#4dd0ff", stroke_width: 20, opacity: 0.5 },
+    { op: "circle", cx: 140, cy: 90, r: 40, fill: "#ff4d6d", stroke: "#ff4d6d", stroke_width: 16, opacity: 0.5 },
+  ];
+  const cmp = crossRenderIR(ir, W, H);
+  assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
+});
+
+test("G4 回归：尖锐 miter 折返按 miterlimit=4 对齐 SVG（Canvas 默认 10）", () => {
+  // 回归：SVG 的 miterlimit 默认 4、Canvas 默认 10；8 点自交 polygon 的尖锐折返
+  // 在旧实现下差异 3.76%（max 通道差 348.7），显式 miterLimit=4 后归零。
+  const W = 200, H = 200;
+  const ir = [
+    { op: "polygon", points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], fill: "#101418" },
+    {
+      op: "polygon",
+      points: [
+        { x: 61.47535680793226, y: 32.715272111818194 },
+        { x: 187.56295978091657, y: 95.31163210049272 },
+        { x: 136.4112454932183, y: 172.50791429542005 },
+        { x: 74.49498442001641, y: 26.64968380704522 },
+        { x: 179.53383824788034, y: 165.45758270658553 },
+        { x: 62.38882876932621, y: 148.8003100734204 },
+        { x: 23.373805359005928, y: 163.21955481544137 },
+        { x: 196.00845449604094, y: 29.402437759563327 },
+      ],
+      stroke: "#ffc2d1",
+      stroke_width: 16.83671635063365,
+      linecap: "square",
+      linejoin: "miter",
+    },
+  ];
+  const cmp = crossRenderIR(ir, W, H);
+  assert.ok(cmp.rate < 0.01, `误差率 ${(cmp.rate * 100).toFixed(3)}% 超过 1%`);
+});
