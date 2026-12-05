@@ -84,13 +84,21 @@ export function boxBlurRGBA(pixels, width, height, radius) {
  *   maxDelta: 判定"不一致"的单采样点 RGB 欧氏距离阈值（0-441）
  * @returns {{samples:number, mismatched:number, rate:number, maxSeen:number}}
  */
-export function sampleCompare(a, b, { width, height, stride = 4, maxDelta = 24 } = {}) {
+export function sampleCompare(a, b, options = {}) {
+  // 公开 API：options 传 null / 缓冲传 null 时旧实现抛裸 destructure / length TypeError。
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error(`sampleCompare: options 必须是对象，收到 ${JSON.stringify(options)}`);
+  }
+  const { width, height, stride = 4, maxDelta = 24 } = options;
   // stride=0 会让下面的 for 原地死循环；负数/非整数会静默产生 0 个采样（rate=NaN）。
   if (!Number.isInteger(stride) || stride < 1) {
     throw new Error(`sampleCompare: stride 必须是 ≥1 的整数，收到 ${JSON.stringify(stride)}`);
   }
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
     throw new Error(`sampleCompare: width/height 必须是正整数，收到 ${JSON.stringify({ width, height })}`);
+  }
+  if (!a || !b || typeof a.length !== "number" || typeof b.length !== "number") {
+    throw new Error("sampleCompare: a/b 必须是像素缓冲（Uint8Array 或数组）");
   }
   if (a.length !== b.length) throw new Error(`像素缓冲尺寸不一致: ${a.length} vs ${b.length}`);
   if (a.length !== width * height * 4) throw new Error(`缓冲长度与 width/height 不匹配`);
@@ -157,7 +165,13 @@ function rgbBytesToHex([r, g, b]) {
  * ≥3 占比 80.1%–100%，即低对比"轻语"笔触是合法美学，绝对 3.0 阈值会错杀；
  * 而故意构造的坏作品（前景=背景）两项全挂。
  */
-export function checkContrast(ir, { floor = 1.2, coverageThreshold = 0.6, strongRatio = 3.0 } = {}) {
+export function checkContrast(ir, options = {}) {
+  // 公开 API：options 传 null 时旧实现读 null.floor 抛裸 TypeError。
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error(`checkContrast: options 必须是对象，收到 ${JSON.stringify(options)}`);
+  }
+  const { floor = 1.2, coverageThreshold = 0.6, strongRatio = 3.0 } = options;
+  if (!Array.isArray(ir)) throw new Error(`checkContrast: ir 必须是指令数组，收到 ${JSON.stringify(ir)}`);
   if (ir.length === 0 || ir[0].fill === undefined) {
     return { ok: false, floor, strongRatio, coverageThreshold, minRatio: 0, strongShare: 0, worstColor: null, reason: "缺少背景指令（首指令必须铺背景）" };
   }
@@ -207,8 +221,14 @@ export function checkContrast(ir, { floor = 1.2, coverageThreshold = 0.6, strong
  * G6 不越界：所有几何元素（含描边半宽与圆帽外延）不得超出画布。
  * 容差 aaTolerance 吸收抗锯齿采样边缘（0.5px）。
  */
-export function checkBounds(ir, { width, height, aaTolerance = 0.5 } = {}) {
+export function checkBounds(ir, render = {}) {
   // 漏传/传错 render 时所有比较都会对上 undefined/NaN → 静默 ok:true（G6 假阴性）。
+  // 公开 API：render 传 null 时旧实现抛裸 destructure TypeError。
+  if (!render || typeof render !== "object" || Array.isArray(render)) {
+    throw new Error(`checkBounds: render 必须是 {width,height} 对象，收到 ${JSON.stringify(render)}`);
+  }
+  const { width, height, aaTolerance = 0.5 } = render;
+  if (!Array.isArray(ir)) throw new Error(`checkBounds: ir 必须是指令数组，收到 ${JSON.stringify(ir)}`);
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error(`checkBounds: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
   }

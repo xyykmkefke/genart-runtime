@@ -63,9 +63,13 @@ function clamp01(v, name, where) {
 }
 
 /** 校验一份 IR 指令集（渲染前的守门员，两渲染器共用）。 */
-export function validateIR(ir, { width, height } = {}) {
+export function validateIR(ir, render = {}) {
   // 尺寸漏传时下面所有比较都会对上 undefined（静默失控），尺寸 0/负数则没有意义；
   // 守门员必须先把 render 本身校验掉，否则调用方拿到的是 destructure TypeError。
+  if (!render || typeof render !== "object" || Array.isArray(render)) {
+    throw new Error(`validateIR: render 必须是 {width,height} 对象，收到 ${JSON.stringify(render)}`);
+  }
+  const { width, height } = render;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error(`validateIR: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
   }

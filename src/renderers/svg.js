@@ -25,8 +25,13 @@ function paintAttrs(inst) {
 }
 
 /** IR → SVG 字符串（width/height/viewBox 齐全，方便直接落盘或交给光栅化器）。 */
-export function renderSVG(ir, { width, height } = {}) {
-  // 渲染器是公开 API：尺寸漏传/为 0 时旧实现抛 destructure TypeError 或产出 width="0" 的非法 SVG。
+export function renderSVG(ir, render = {}) {
+  // 渲染器是公开 API：尺寸漏传/为 0/options 传 null 时旧实现抛 destructure TypeError 或
+  // 产出 width="0" 的非法 SVG。
+  if (!render || typeof render !== "object" || Array.isArray(render)) {
+    throw new Error(`renderSVG: render 必须是 {width,height} 对象，收到 ${JSON.stringify(render)}`);
+  }
+  const { width, height } = render;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error(`renderSVG: width/height 必须是正数，收到 ${JSON.stringify({ width, height })}`);
   }

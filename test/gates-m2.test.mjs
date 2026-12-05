@@ -117,6 +117,20 @@ test("门禁原语输入校验：坏 render/短缓冲/stride 0 必须抛错而�
   assert.throws(() => boxBlurRGBA(new Uint8Array(12), 4, 4, 1), /像素缓冲长度/);
   assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), { width: 2, height: 2, stride: 0 }), /stride/);
   assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), { width: 2, height: 2, stride: -2 }), /stride/);
+  // 容器入参：null/undefined IR 或 null options/缓冲必须报字段错误而非裸 TypeError。
+  for (const bad of [null, undefined]) {
+    assert.throws(() => checkContrast(bad), /checkContrast.*ir 必须是指令数组/);
+    assert.throws(() => checkBounds(bad, { width: 100, height: 100 }), /checkBounds.*ir 必须是指令数组/);
+    assert.throws(() => sampleCompare(bad, new Uint8Array(16), { width: 2, height: 2 }), /sampleCompare.*像素缓冲/);
+    assert.throws(() => sampleCompare(new Uint8Array(16), bad, { width: 2, height: 2 }), /sampleCompare.*像素缓冲/);
+  }
+  assert.throws(() => checkBounds([bg], null), /checkBounds.*render 必须是/);
+  assert.throws(() => checkContrast([bg], null), /checkContrast.*options 必须是对象/);
+  assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), null), /sampleCompare.*options 必须是对象/);
+  // 省略 options 仍走默认值（undefined 不等同 null）。
+  assert.doesNotThrow(() => checkContrast([bg], undefined));
+  assert.throws(() => checkBounds([bg], undefined), /width\/height/);
+  assert.throws(() => sampleCompare(new Uint8Array(16), new Uint8Array(16), undefined), /width\/height/);
   // 合法入参仍然工作
   assert.equal(checkBounds([bg], { width: 100, height: 100 }).ok, true);
   assert.equal(boxBlurRGBA(new Uint8Array(64), 4, 4, 1).length, 64);

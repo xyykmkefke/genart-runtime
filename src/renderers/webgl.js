@@ -246,6 +246,10 @@ export function renderWebGL(ir, ctx, render = {}) {
   }
   const { gl } = ctx;
   const { width: fbW, height: fbH } = ctx;
+  // 渲染器是公开 API：render 传 null 时旧实现抛裸 destructure TypeError。
+  if (!render || typeof render !== "object" || Array.isArray(render)) {
+    throw new Error(`renderWebGL: render 必须是 {width,height} 对象，收到 ${JSON.stringify(render)}`);
+  }
   const { width: irW, height: irH } = render;
   if (!Number.isFinite(irW) || !Number.isFinite(irH) || irW <= 0 || irH <= 0) {
     throw new Error(`renderWebGL: render.width/height 必须是正数，收到 ${JSON.stringify({ width: irW, height: irH })}`);
