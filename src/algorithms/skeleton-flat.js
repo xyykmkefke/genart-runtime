@@ -179,8 +179,11 @@ export function skeletonViewportIR(skeleton, colors, rng, jitter, viewport) {
       const color = colors[part.role] ?? colors.accent;
       const width = Math.max(1, round4(part.width * s));
       const half = width / 2;
+      const linecap = part.linecap ?? "round";
+      // square 线帽在端点沿切线外延半宽，角点距端点 √2·half；按半宽夹取仍会出界。
+      const capMargin = linecap === "square" ? half * Math.SQRT2 : half;
       const amp = part.role === "whisker" || part.role === "line" ? jitter * s : 0;
-      const clampC = (v, min, max) => Math.min(max - half - 0.6, Math.max(min + half + 0.6, v));
+      const clampC = (v, min, max) => Math.min(max - capMargin - 0.6, Math.max(min + capMargin + 0.6, v));
       const segments = part.segments.map((seg) => {
         // 端点与 Q 控制点都要夹进"按描边半宽内缩"后的可绘区：骨架 schema 只保证坐标在
         // 画布内，贴边描边的半宽墨迹会越界。旧实现只在 jitter 角色（whisker/line）上夹，
@@ -207,7 +210,7 @@ export function skeletonViewportIR(skeleton, colors, rng, jitter, viewport) {
         segments,
         stroke: color,
         stroke_width: width,
-        linecap: part.linecap ?? "round",
+        linecap,
         linejoin: "round",
       });
     }
