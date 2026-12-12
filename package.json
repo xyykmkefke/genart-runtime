@@ -1,6 +1,6 @@
 {
   "name": "genart-runtime",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "生成艺术运行时：可携带作品包(genart/1) + IR 中间表示 + SVG/Canvas/WebGL 三渲染器 + G1-G7 质量门禁",
   "type": "module",
   "main": "src/index.js",

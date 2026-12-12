@@ -5,14 +5,14 @@
 
 ## 状态
 
-- **版本**:0.1.0（package.json）
+- **版本**:1.0.0（package.json）
 - **当前里程碑**:M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展，全部完成（详见 README 里程碑）
 - **测试命令与数量**:`npm test`（`node --test "test/*.test.mjs"`），**132 项**全绿
 - **最近验证**:2026-12-12
 
 ## 已知缺口
 
-- P2-3 版本策略：仍为 0.1.0、1 个 tag，而 spec 已承诺 1.x 兼容，待统一升版（见 `repro-opt/backlog.md` P2-3）
+- P2-3 版本策略：已统一升 1.0.0 并打 `v1.0.0` tag（见 `repro-opt/backlog.md` P2-3）
 - P2-4 spec 与代码一致性：已加 `tools/check-spec-code.mjs` 守护（见 `repro-opt/backlog.md` P2-4）
 - P0-3 骨架 schema 两份定义漂移：跨仓一致性测试已补（见 `repro-opt/backlog.md` P0-3）
 
