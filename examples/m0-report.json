@@ -3,7 +3,7 @@
   "rendererBackends": {
     "svg": "resvg-js",
     "canvas": "@napi-rs/canvas",
-    "webgl": "headless-gl (gl)"
+    "webgl": "browser-only (Node skipped)"
   },
   "gates": [
     {
@@ -32,15 +32,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -95,15 +88,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -158,15 +144,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -221,15 +200,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -284,15 +256,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -347,15 +312,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -410,15 +368,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -473,15 +424,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -536,15 +480,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -599,15 +536,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -662,15 +592,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -725,15 +648,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -788,15 +704,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -851,15 +760,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -914,15 +816,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.00095,
-          "canvas_vs_webgl_rate": 0.00095,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -977,15 +872,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.016225,
-          "canvas_vs_webgl_rate": 0.016225,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1040,15 +928,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.0009,
-          "canvas_vs_webgl_rate": 0.000875,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1103,15 +984,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.000925,
-          "canvas_vs_webgl_rate": 0.000925,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1166,15 +1040,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.0007,
-          "canvas_vs_webgl_rate": 0.0007,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1229,15 +1096,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.00045,
-          "canvas_vs_webgl_rate": 0.00045,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1292,15 +1152,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1355,15 +1208,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1418,15 +1264,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1481,15 +1320,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1544,15 +1376,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1607,15 +1432,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1670,15 +1488,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1733,15 +1544,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1796,15 +1600,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1859,15 +1656,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1922,15 +1712,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -1985,15 +1768,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0.000025,
-          "canvas_vs_webgl_rate": 0.00005,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -2048,15 +1824,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -2111,15 +1880,8 @@
           "ok": true
         },
         "G4_webgl": {
-          "approximate": true,
-          "note": "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-          "supersample": 2,
-          "blur_radius": 4,
-          "svg_vs_webgl_rate": 0,
-          "canvas_vs_webgl_rate": 0,
-          "samples": 40000,
-          "threshold_rate": 0.02,
-          "ok": true
+          "skipped": true,
+          "reason": "Node 端无 gl（browser-only）"
         },
         "G5_contrast": {
           "ok": true,
@@ -2226,5 +1988,7 @@
     }
   ],
   "allPass": true,
-  "summary": "验收通过：三渲染器门禁全绿 + 全部门禁正常筛掉坏作品"
+  "webglSkipped": true,
+  "webglSkipReason": "Node 端无 gl（browser-only）",
+  "summary": "验收通过：SVG/Canvas 双渲染器门禁全绿（WebGL 在 Node 端 skipped，browser-only）+ 全部门禁正常筛掉坏作品"
 }

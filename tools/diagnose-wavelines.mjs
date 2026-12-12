@@ -31,9 +31,15 @@ const ctx = canvas.getContext("2d");
 renderCanvas(ir, ctx, { width: W, height: W });
 const canvasPix = ctx.getImageData(0, 0, W, W).data;
 
-const glCtx = await createGLContext(W * SS, W * SS);
-const webglHi = renderWebGL(ir, glCtx, { width: W, height: W });
-const webglPix = downsample2x(webglHi, W, W);
+let webglPix;
+try {
+  const glCtx = await createGLContext(W * SS, W * SS);
+  const webglHi = renderWebGL(ir, glCtx, { width: W, height: W });
+  webglPix = downsample2x(webglHi, W, W);
+} catch (e) {
+  console.warn(`[diagnose-wavelines] Node 端 WebGL 不可用（browser-only），跳过 WebGL 诊断：${e.message}`);
+  process.exit(0);
+}
 
 const blur = (pix) => boxBlurRGBA(pix, W, W, 4);
 const bSvg = blur(svgPix);

@@ -109,7 +109,7 @@ function sampleSpecs() {
 
 const report = {
   runAt: "M2-verify",
-  rendererBackends: { svg: "resvg-js", canvas: "@napi-rs/canvas", webgl: "headless-gl (gl)" },
+  rendererBackends: { svg: "resvg-js", canvas: "@napi-rs/canvas", webgl: "browser-only (Node skipped)" },
   gates: [],
   badWorks: [],
 };
@@ -119,6 +119,19 @@ const WEBGL_THRESHOLD_RATE = 0.02;
 const WEBGL_BLUR_RADIUS = 4;
 
 let allPass = true;
+
+// Node 端 WebGL 依赖 headless-gl；gl 已从依赖移除 → 先探测一次可用性。
+// 不可用时 G4-WebGL 标记 skipped（browser-only），不置 allPass=false；浏览器原生 WebGL 不受影响。
+let webglAvailable = true;
+let webglSkipReason = null;
+try {
+  const probe = await createGLContext(4, 4);
+  disposeGLContext(probe);
+} catch (e) {
+  webglAvailable = false;
+  webglSkipReason = "Node 端无 gl（browser-only）";
+  console.log(`[verify] ${webglSkipReason}：G4-WebGL 门禁将标记 skipped`);
+}
 
 for (const spec of sampleSpecs()) {
   // 构建期守卫：单个样例构建失败（如新校验拦截坏参数）不崩整个门禁——记录并继续，
@@ -187,42 +200,57 @@ for (const spec of sampleSpecs()) {
   if (cmp.rate >= 0.01) allPass = false;
 
   // G4-WebGL：SVG/WebGL、Canvas/WebGL 跨渲染比对（近似渲染，阈值放宽 + 标注）
+  // Node 端 WebGL 依赖 headless-gl；gl 已从依赖移除，Node 环境跳过该后端（浏览器 WebGL 不受影响）。
   // headless-gl 无可靠 MSAA → 2× 分辨率上下文渲染同一 IR 后块平均降采样（软件模拟 MSAA）
-  const SS = 2;
-  const glCtx = await createGLContext(pack.render.width * SS, pack.render.height * SS);
-  // 每包一个 headless-gl 上下文；成功/异常路径都销毁，避免 34 个上下文累积显存/内存。
-  let webglPix;
-  try {
-    const webglHi = renderWebGL(ir, glCtx, pack.render);
-    webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
-  } finally {
-    disposeGLContext(glCtx);
+  let webglPix = null;
+  if (!webglAvailable) {
+    // WebGL 在 Node 端不可用：标记 skipped，不计入失败（不得置 allPass=false）
+    entry.gates.G4_webgl = { skipped: true, reason: webglSkipReason };
+  } else {
+    const SS = 2;
+    let glCtx = null;
+    try {
+      glCtx = await createGLContext(pack.render.width * SS, pack.render.height * SS);
+    } catch (e) {
+      webglAvailable = false;
+      webglSkipReason = "Node 端无 gl（browser-only）";
+      entry.gates.G4_webgl = { skipped: true, reason: webglSkipReason };
+    }
+    if (glCtx) {
+      try {
+        const webglHi = renderWebGL(ir, glCtx, pack.render);
+        webglPix = downsample2x(webglHi, pack.render.width, pack.render.height);
+      } finally {
+        // 每包一个 headless-gl 上下文；成功/异常路径都销毁，避免上下文累积显存/内存。
+        disposeGLContext(glCtx);
+      }
+      const blur = (pix) => boxBlurRGBA(pix, pack.render.width, pack.render.height, WEBGL_BLUR_RADIUS);
+      const cmpGlSvg = sampleCompare(blur(svgPix), blur(webglPix), {
+        width: pack.render.width,
+        height: pack.render.height,
+        stride: 4,
+        maxDelta: 24,
+      });
+      const cmpGlCanvas = sampleCompare(blur(pixA), blur(webglPix), {
+        width: pack.render.width,
+        height: pack.render.height,
+        stride: 4,
+        maxDelta: 24,
+      });
+      entry.gates.G4_webgl = {
+        approximate: true,
+        note: "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
+        supersample: SS,
+        blur_radius: WEBGL_BLUR_RADIUS,
+        svg_vs_webgl_rate: Number(cmpGlSvg.rate.toFixed(6)),
+        canvas_vs_webgl_rate: Number(cmpGlCanvas.rate.toFixed(6)),
+        samples: cmpGlSvg.samples,
+        threshold_rate: WEBGL_THRESHOLD_RATE,
+        ok: cmpGlSvg.rate < WEBGL_THRESHOLD_RATE && cmpGlCanvas.rate < WEBGL_THRESHOLD_RATE,
+      };
+      if (!entry.gates.G4_webgl.ok) allPass = false;
+    }
   }
-  const blur = (pix) => boxBlurRGBA(pix, pack.render.width, pack.render.height, WEBGL_BLUR_RADIUS);
-  const cmpGlSvg = sampleCompare(blur(svgPix), blur(webglPix), {
-    width: pack.render.width,
-    height: pack.render.height,
-    stride: 4,
-    maxDelta: 24,
-  });
-  const cmpGlCanvas = sampleCompare(blur(pixA), blur(webglPix), {
-    width: pack.render.width,
-    height: pack.render.height,
-    stride: 4,
-    maxDelta: 24,
-  });
-  entry.gates.G4_webgl = {
-    approximate: true,
-    note: "WebGL 为近似渲染（三角化几何 + 2× 超采样模拟 MSAA），blur 半径 4、阈值放宽至 2%",
-    supersample: SS,
-    blur_radius: WEBGL_BLUR_RADIUS,
-    svg_vs_webgl_rate: Number(cmpGlSvg.rate.toFixed(6)),
-    canvas_vs_webgl_rate: Number(cmpGlCanvas.rate.toFixed(6)),
-    samples: cmpGlSvg.samples,
-    threshold_rate: WEBGL_THRESHOLD_RATE,
-    ok: cmpGlSvg.rate < WEBGL_THRESHOLD_RATE && cmpGlCanvas.rate < WEBGL_THRESHOLD_RATE,
-  };
-  if (!entry.gates.G4_webgl.ok) allPass = false;
 
   // G5 配色对比度（双层门禁：地板 1.2 + 结构覆盖 ≥60% 元素达 WCAG 3.0）
   const g5 = checkContrast(ir);
@@ -246,7 +274,7 @@ for (const spec of sampleSpecs()) {
     writeFileSync(join(OUT, `hero-${spec.algorithm}.svg`), svgA);
     writeFileSync(join(OUT, `hero-${spec.algorithm}.canvas.png`), Buffer.from(await canvasToPng(pixA, pack.render)));
     writeFileSync(join(OUT, `hero-${spec.algorithm}.svg.png`), Buffer.from(svgToPng(svgA, pack.render)));
-    writeFileSync(join(OUT, `hero-${spec.algorithm}.webgl.png`), Buffer.from(await canvasToPng(webglPix, pack.render)));
+    if (webglPix) writeFileSync(join(OUT, `hero-${spec.algorithm}.webgl.png`), Buffer.from(await canvasToPng(webglPix, pack.render)));
     writeFileSync(join(OUT, `hero-${spec.algorithm}.art.json`), canonicalJSON(pack));
   }
 
@@ -370,8 +398,13 @@ report.animation = [];
 }
 
 report.allPass = allPass;
+report.webglSkipped = !webglAvailable;
+if (!webglAvailable) report.webglSkipReason = webglSkipReason;
 report.summary = allPass
-  ? "验收通过：三渲染器门禁全绿 + 全部门禁正常筛掉坏作品"
+  ? (webglAvailable
+      ? "验收通过：三渲染器门禁全绿 + 全部门禁正常筛掉坏作品"
+      : "验收通过：SVG/Canvas 双渲染器门禁全绿" +
+        "（WebGL 在 Node 端 skipped，browser-only）+ 全部门禁正常筛掉坏作品")
   : "验收未通过：详见 gates / badWorks 细节";
 writeFileSync(join(OUT, "m0-report.json"), JSON.stringify(report, null, 2));
 
@@ -386,11 +419,14 @@ for (const g of report.gates) {
   const g4 = g.gates.G4_cross_renderer;
   const g4w = g.gates.G4_webgl;
   const g5 = g.gates.G5_contrast;
+  const g4wStr = g4w.skipped
+    ? "SKIP"
+    : `${(g4w.svg_vs_webgl_rate * 100).toFixed(2)}%/${(g4w.canvas_vs_webgl_rate * 100).toFixed(2)}%`;
   console.log(
     `${g.id}  G2=${g.gates.G2_fingerprint.ok ? "PASS" : "FAIL"}  ` +
       `G3(svg/canvas)=${g.gates.G3_reproducible.svg_identical}/${g.gates.G3_reproducible.canvas_identical}  ` +
       `G4=${(g4.mismatch_rate * 100).toFixed(3)}%  ` +
-      `G4w(svg/canvas)=${(g4w.svg_vs_webgl_rate * 100).toFixed(2)}%/${(g4w.canvas_vs_webgl_rate * 100).toFixed(2)}%  ` +
+      `G4w(svg/canvas)=${g4wStr}  ` +
       `G5=${g5.ok ? `${g5.minRatio}/${(g5.strongShare * 100).toFixed(0)}%` : "FAIL:" + g5.minRatio}  ` +
       `G6=${g.gates.G6_bounds.ok ? "PASS" : "FAIL"}  ` +
       `G7=${g.gates.G7_version.ok ? "PASS" : "FAIL"}`

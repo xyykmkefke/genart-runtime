@@ -30,12 +30,31 @@ export async function createGLContext(width, height) {
     if (!gl) throw new Error("浏览器不支持 WebGL");
     return { gl, width, height, canvas };
   }
-  const createGL = (await import(/* node 原生包，浏览器打包时标记 external */ "gl")).default;
-  const gl = createGL(width, height, {
-    antialias: true,
-    preserveDrawingBuffer: true,
-    stencil: true,
-  });
+  // gl（headless-gl）已从依赖移除：Node 端不再内置原生 WebGL 实现。
+  // 浏览器分支（上方）走原生 WebGL，不受影响。此处用 try/catch 捕获
+  // MODULE_NOT_FOUND / 原生绑定缺失等异常，抛明确错误供上层判定（verify 据此 skip）。
+  let createGL;
+  try {
+    createGL = (await import(/* node 原生包，浏览器打包时标记 external */ "gl")).default;
+  } catch (e) {
+    const err = new Error("Node 端 WebGL 后端不可用：未安装原生依赖 gl（browser-only）");
+    err.code = "GL_UNAVAILABLE";
+    err.cause = e;
+    throw err;
+  }
+  let gl;
+  try {
+    gl = createGL(width, height, {
+      antialias: true,
+      preserveDrawingBuffer: true,
+      stencil: true,
+    });
+  } catch (e) {
+    const err = new Error("Node 端 WebGL 后端不可用：gl 上下文创建失败（browser-only）");
+    err.code = "GL_UNAVAILABLE";
+    err.cause = e;
+    throw err;
+  }
   return { gl, width, height };
 }
 

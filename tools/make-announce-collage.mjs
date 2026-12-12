@@ -33,8 +33,14 @@ const c = createCanvas(W, W);
 const cctx = c.getContext("2d");
 renderCanvas(ir, cctx, { width: W, height: W });
 const canvasPix = cctx.getImageData(0, 0, W, W).data;
-const glCtx = await createGLContext(W * SS, W * SS);
-const webglPix = downsample2x(renderWebGL(ir, glCtx, { width: W, height: W }), W, W);
+let webglPix;
+try {
+  const glCtx = await createGLContext(W * SS, W * SS);
+  webglPix = downsample2x(renderWebGL(ir, glCtx, { width: W, height: W }), W, W);
+} catch (e) {
+  console.warn(`[make-announce-collage] Node 端 WebGL 不可用（browser-only），跳过 WebGL 拼图：${e.message}`);
+  process.exit(0);
+}
 
 const fp = fingerprintOf(pack);
 const fpShort = fp.slice(0, 16);

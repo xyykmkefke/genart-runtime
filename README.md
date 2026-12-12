@@ -4,7 +4,7 @@
 >
 > 作品是数据（配方卡），不是一次渲染的像素。把 `.art.json` 发给别人，任何运行时都能复现同一张画。
 
-当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、三渲染器、七道门禁、单文件画廊（47 作品含 4 幅动画、11 幅骨架插画与 4 幅多主体组合）、动画时序规范、骨架 schema，测试 132 项全绿，门禁 34 包全过。
+当前状态：**M0–M4 + A1/A2/A3 + 动画扩展 + PWA + S2 骨架算法 + 画廊骨架集成 + P3a/P3b 表达力扩展全部完成**。十个算法（含骨架扁平插画与多主体 skeleton-combo）、五调色板、SVG/Canvas 双渲染器（Node 可验证）+ 浏览器原生 WebGL、七道门禁、单文件画廊（47 作品含 4 幅动画、11 幅骨架插画与 4 幅多主体组合）、动画时序规范、骨架 schema，测试 132 项全绿，门禁 34 包全过。
 
 完整立项依据见 `../参考/立项方案.md`（仓库外，不随分发）。
 
@@ -55,13 +55,13 @@ node tools/validate-package.mjs path/to/xxx.art.json
 
 每个算法自带 `PARAMS_SCHEMA` + `validateParams`（未知字段报错、缺失补默认、越界抛错），注册于 `src/algorithms/index.js`。
 
-## 三渲染器
+## 渲染器（Node 可验证 SVG/Canvas 双渲染器 + 浏览器原生 WebGL）
 
-同一份 IR（与渲染器无关的几何指令集：circle / polygon / path，fill/stroke 双模式）由三个后端各自消费：
+同一份 IR（与渲染器无关的几何指令集：circle / polygon / path，fill/stroke 双模式）由后端各自消费：
 
-- **SVG**（resvg-js）：字符串拼装，无 DOM 依赖；
-- **Canvas2D**（@napi-rs/canvas）：Node/浏览器共用同一份代码；
-- **WebGL**（浏览器原生 / Node headless-gl）：几何三角化 + 描边转填充，2× 超采样模拟 MSAA。
+- **SVG**（resvg-js）：字符串拼装，无 DOM 依赖（Node 可验证）；
+- **Canvas2D**（@napi-rs/canvas）：Node/浏览器共用同一份代码（Node 可验证）；
+- **WebGL**（浏览器原生）：几何三角化 + 描边转填充，2× 超采样模拟 MSAA。浏览器原生 WebGL 渲染能力完整保留；Node 端 headless-gl 已移除，Node 环境**跳过**该后端（不参与 Node 门禁）。
 
 ## 七道门禁（G1-G7）
 
@@ -70,7 +70,7 @@ node tools/validate-package.mjs path/to/xxx.art.json
 | G1/G2 格式+指纹 | canonical JSON（键字典序）+ SHA256 重算一致 | 34/34 过 |
 | G3 复现 | 同渲染器双次渲染逐字节相同 | 34/34 全等 |
 | G4 跨渲染 | SVG vs Canvas，blur=2 采样，阈值 1% | 34/34 = **0.000%** |
-| G4-WebGL | ±WebGL，blur=4 + 2× 超采样，阈值 2%（近似渲染） | 34/34 过（13 包 0.000%，最大 1.62%——凹月牙耳切，容差内） |
+| G4-WebGL | ±WebGL，blur=4 + 2× 超采样，阈值 2%（近似渲染）；**Node 端无 gl → skipped（browser-only）** | Node 环境 skipped（不计入失败；浏览器 WebGL 渲染能力保留） |
 | G5 对比度 | 双层：地板 1.2 抓隐身画 + ≥60% 元素达 WCAG 3.0 | 34/34 过（含浅背景调色板 aubade，地板 1.26–4.98） |
 | G6 不越界 | 顶点 + Q 曲线弧身按墨迹外延收缩（square 帽按 √2 半宽）+ AA 容差 0.5 | 34/34 过 |
 | G7 版本兼容 | 包 vs 运行时算法主版本一致 | 34/34 过 |
